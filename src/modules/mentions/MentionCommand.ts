@@ -68,7 +68,7 @@ export default class MentionCommand extends Command {
 		} catch ( error ) {
 			const jiraError = error as JiraError;
 			try {
-				Command.logger.info( `Error when retreiving issue information: ${ jiraError.message }` );
+				Command.logger.info( `Error when retrieving issue information: ${ jiraError.message }` );
 				await message.channel.send( `${ message.author } ${ jiraError.message }` );
 			} catch ( discordError ) {
 				Command.logger.error( discordError );
