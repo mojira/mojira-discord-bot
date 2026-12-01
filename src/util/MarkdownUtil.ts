@@ -1,4 +1,10 @@
 export class MarkdownUtil {
+	/** Builds Jira search link by passing JQL through label parameter */
+	public static searchUrl( jql: string ): string {
+		const value = encodeURIComponent( `"|${ jql }|key="` ).replace( /%2[2C]|%3D|%7C/g, decodeURIComponent ).replace( /%20/g, '+' );
+		return `https://bugs.mojang.com/browse/MC?label=${ value }`;
+	}
+
 	public static timestamp( timestamp: number | Date, style?: string ): string {
 		if ( timestamp instanceof Date ) {
 			timestamp = Math.floor( timestamp.getTime() / 1_000 );
