@@ -9,7 +9,7 @@ export default class BugCommand extends SlashCommand {
 	public build(): SharedSlashCommand {
 		return new SlashCommandBuilder()
 			.setName( 'bug' )
-			.setDescription( 'Creates a embed with info from a ticket in Jira.' )
+			.setDescription( 'Creates an embed with info from a ticket in Jira.' )
 			.addStringOption( option =>
 				option.setName( 'ticket-id' )
 					.setDescription( 'The ID of the ticket.' )
