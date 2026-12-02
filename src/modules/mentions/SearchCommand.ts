@@ -3,6 +3,7 @@ import SlashCommand from '../../core/commands/commandHandlers/SlashCommand.js';
 import BotConfig from '../../core/BotConfig.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import { ChannelConfigUtil } from '../../util/ChannelConfigUtil.js';
+import { MarkdownUtil } from '../../util/MarkdownUtil.js';
 
 export default class SearchCommand extends SlashCommand {
 	public build(): SharedSlashCommand {
@@ -17,7 +18,7 @@ export default class SearchCommand extends SlashCommand {
 	}
 
 	public async run( interaction: ChatInputCommandInteraction ): Promise<boolean> {
-		const plainArgs = interaction.options.getString( 'query' )?.replace( /"|<|>/g, '' );
+		const plainArgs = interaction.options.getString( 'query' )?.replace( /"|<|>|\(|\)/g, '' );
 
 		if ( plainArgs == null ) return false;
 
@@ -46,8 +47,7 @@ export default class SearchCommand extends SlashCommand {
 				} );
 			}
 
-			const escapedJql = encodeURIComponent( searchFilter ).replace( /\(/g, '%28' ).replace( /\)/g, '%29' );
-			embed.setDescription( `__[See all results](https://bugs.mojang.com/issues/?jql=${ escapedJql })__` );
+			embed.setDescription( `__[See all results](${ MarkdownUtil.searchUrl( searchFilter ) })__` );
 
 			if ( interaction.channel !== null && ChannelConfigUtil.publicSearch( interaction.channel ) ) {
 				await interaction.reply( { embeds: [embed] } );

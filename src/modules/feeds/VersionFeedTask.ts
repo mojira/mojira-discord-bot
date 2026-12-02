@@ -5,6 +5,7 @@ import { NewsUtil } from '../../util/NewsUtil.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import Task from '../../core/tasks/Task.js';
 import { LoggerUtil } from '../../util/LoggerUtil.js';
+import { MarkdownUtil } from '../../util/MarkdownUtil.js';
 import { Version } from 'jira.js/version3/models';
 
 interface JiraVersion {
@@ -242,19 +243,17 @@ export default class VersionFeedTask extends Task {
 		const fixedIssues = versionIssueCounts.issuesFixedCount;
 
 		if ( affectedIssues > 0 ) {
-			const affectedSearchQuery = `affectedVersion = ${ version.id } ORDER BY created ASC`;
 			embed.addFields( {
 				name: 'Affected',
-				value: `[${ affectedIssues } issue${ affectedIssues > 1 ? 's' : '' }](https://bugs.mojang.com/issues/?jql=${ affectedSearchQuery.replace( /\s+/ig, '%20' ) })`,
+				value: `[${ affectedIssues } issue${ affectedIssues > 1 ? 's' : '' }](${ MarkdownUtil.searchUrl( `versions=${ version.id }` ) })`,
 				inline: true,
 			} );
 		}
 
 		if ( fixedIssues > 0 ) {
-			const fixedSearchQuery = `fixVersion = ${ version.id } ORDER BY key ASC`;
 			embed.addFields( {
 				name: 'Fixed',
-				value: `[${ fixedIssues } issue${ fixedIssues > 1 ? 's' : '' }](https://bugs.mojang.com/issues/?jql=${ fixedSearchQuery.replace( /\s+/ig, '%20' ) })`,
+				value: `[${ fixedIssues } issue${ fixedIssues > 1 ? 's' : '' }](${ MarkdownUtil.searchUrl( `fixVersion=${ version.id }` ) })`,
 				inline: true,
 			} );
 		}

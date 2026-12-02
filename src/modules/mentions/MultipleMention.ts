@@ -2,6 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import { Mention } from './Mention.js';
 import { JiraError } from 'jira.js';
+import { MarkdownUtil } from '../../util/MarkdownUtil.js';
 
 export class MultipleMention extends Mention {
 	private tickets: string[];
@@ -47,7 +48,7 @@ export class MultipleMention extends Mention {
 		if ( this.tickets.length !== searchResults.issues.length ) {
 			embed.addFields( {
 				name: 'More results',
-				value: `[View all ${ this.tickets.length } tickets](https://bugs.mojang.com/issues/?jql=` + `id IN %28${ this.tickets.join( ',' ) }%29 ORDER BY key ASC`.replace( /\s+/ig, '%20' ) + ')',
+				value: `[View all ${ this.tickets.length } tickets](${ MarkdownUtil.searchUrl( `key in(${ this.tickets.join( ',' ) })` ) })`,
 			} );
 		}
 
