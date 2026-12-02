@@ -43,7 +43,7 @@ quotedTicketsCauseEmbed: <boolean>
 # When omitted or empty, no prefix prevents embeds.
 forbiddenTicketPrefix: <string>
 
-# Prefix that needs to preceed any mentioned ticket in order for the bot to post an embed
+# Prefix that needs to precede any mentioned ticket in order for the bot to post an embed
 # If this prefix is longer than 1, the entire string needs to prefix any mentioned ticket.
 # When omitted or empty, no prefix is required for posting embeds.
 requiredTicketPrefix: <string>
@@ -72,7 +72,7 @@ request:
   # The IDs of the corresponding internal channels of the request channels.
   # All the messages sent in a request channel by users will be forwarded to the respective internal channel by the bot.
   # The length of this array MUST be the same as the length of `channels`.
-  # You MAY use the same internal channel for multiple times.
+  # You MAY use the same internal channel multiple times.
   # Optional; empty by default.
   internalChannels:
     - <string>
@@ -144,8 +144,8 @@ request:
   # Optional; false by default.
   prependResponseMessageInLog: <boolean>
 
-  # The response message to be send for easy copying a message to respond to a request.
-  # Parameters are {{autor}}, {{url}} and {{message}}.
+  # The response message to be sent for easy copying a message to respond to a request.
+  # Parameters are {{author}}, {{url}} and {{message}}.
   # {{author}} will be replaced by "@DiscordUser#1234".
   # {{url}} will be replaced by the link to the message.
   # {{message}} will be replaced by a quote of the contents of the message.
@@ -215,7 +215,7 @@ filterFeeds:
     # Optional; false by default.
     publish: <boolean>
 
-    # Whether the bot should cache tickets in the filter feed, 
+    # Whether the bot should cache tickets in the filter feed.
     # If false, the variable {{lastRun}} should be included in the jql, but when true, the filter feed will be less efficient.
     # Optional; true by default.
     cached: <boolean>

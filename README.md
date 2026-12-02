@@ -32,7 +32,7 @@ If you want to tinker around with the project on your local PC or run your own i
 Here's a guide on how you can do that.
 
 ### Prerequisites
-You need to have installed Git, node.js, and NPM.
+You need to have installed Git, Node.js, and npm.
 
 In order to use a Discord bot, you need to create one on the Discord developer portal.
 
@@ -106,7 +106,7 @@ This project depends on the following projects, thanks to every developer who ma
 
 ## Contributing
 
-You're very welcome to contribute to this project! Please note that this project uses [TypeScript ESLint](https://github.com/typescript-eslint/typescript-eslint/) to ensure consistent code, you can execute `npm run lint` to fix lint warnings and errors automatically.
+You're very welcome to contribute to this project! Please note that this project uses [TypeScript ESLint](https://github.com/typescript-eslint/typescript-eslint/) to ensure consistent code. You can execute `npm run lint` to check for lint warnings and errors, and `npm run lintfix` to fix them automatically where possible.
 
 ## Found a bug in Minecraft?
 
