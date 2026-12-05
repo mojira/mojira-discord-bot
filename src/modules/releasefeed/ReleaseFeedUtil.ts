@@ -48,7 +48,7 @@ export class ReleaseFeedUtil {
 		const parsed = new URL( url );
 		const chars = [ ...parsed.pathname ];
 
-		// First segment stays readable, since minecraft.net reads its locale from it
+		// Leaves locale segment unencoded
 		const start = parsed.pathname.indexOf( '/', 1 );
 		const letters = chars.flatMap( ( char, index ) => index > start && /[a-z]/i.test( char ) ? [ index ] : [] ).slice( 0, 20 );
 
