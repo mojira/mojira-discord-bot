@@ -33,14 +33,14 @@ export class SlicedlimeVideos {
 	 */
 	public static link( container: APIContainerComponent, version: string, videos: Videos ): APIContainerComponent | undefined {
 		const linked = this.getLinked( container );
-		const found = this.getKinds( version ).filter( kind => !linked.has( kind ) ).flatMap( kind => {
+		const found = Object.keys( this.channels ).filter( kind => !linked.has( kind ) ).flatMap( kind => {
 			const video = videos[kind].find( candidate => this.mentions( candidate.title, version ) );
 			return video ? [ [ kind, `https://www.youtube.com/watch?v=${ video.id }` ] as const ] : [];
 		} );
 		if ( found.length === 0 ) return undefined;
 
 		const all = new Map( [ ...linked, ...found ] );
-		const links = this.getKinds( version ).filter( kind => all.has( kind ) ).map( kind => `[${ kind } changes](${ all.get( kind ) })` );
+		const links = Object.keys( this.channels ).filter( kind => all.has( kind ) ).map( kind => `[${ kind } changes](${ all.get( kind ) })` );
 		const line = new TextDisplayBuilder().setContent( `-# Watch slicedlime's video${ links.length > 1 ? 's' : '' } to get an overview of the ${ links.join( ' and ' ) }.` ).toJSON();
 
 		// Replaces existing video line, or adds it right above buttons
@@ -51,17 +51,12 @@ export class SlicedlimeVideos {
 	}
 
 	/**
-	 * Whether container still misses video about version
+	 * Whether container still misses video of kind whose channel has none about newer versions yet
 	 */
-	public static isWaiting( container: APIContainerComponent, version: string ): boolean {
-		return this.getLinked( container ).size < this.getKinds( version ).length;
-	}
-
-	/**
-	 * Kinds of videos about version, with technical changes video only for snapshots and pre-releases
-	 */
-	private static getKinds( version: string ): string[] {
-		return /Snapshot|Pre-Release/i.test( version ) ? [ 'gameplay', 'technical' ] : [ 'gameplay' ];
+	public static isWaiting( container: APIContainerComponent, videos: Videos, newer: string[] ): boolean {
+		const linked = this.getLinked( container );
+		return Object.keys( this.channels ).some( kind =>
+			!linked.has( kind ) && !videos[kind].some( video => newer.some( version => this.mentions( video.title, version ) ) ) );
 	}
 
 	/**
