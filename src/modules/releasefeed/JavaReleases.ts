@@ -23,7 +23,7 @@ export class JavaReleases {
 	 * Java releases from launcher patch notes, newest first
 	 */
 	public async getReleases(): Promise<Release[]> {
-		const { entries } = JSON.parse( await ReleaseFeedUtil.request( 'https://launchercontent.mojang.com/v2/javaPatchNotes.json' ) ) as { entries: JavaPatchNote[] };
+		const { entries } = JSON.parse( await ReleaseFeedUtil.request( ReleaseFeedUtil.uncached( 'https://launchercontent.mojang.com/v2/javaPatchNotes.json' ) ) ) as { entries: JavaPatchNote[] };
 		return entries.map( ( entry, index ) => ( {
 			id: entry.version,
 			createPost: () => this.createPost( entry, this.getAnnouncedEntry( entries.slice( index ) ) ),
@@ -43,7 +43,7 @@ export class JavaReleases {
 	 * Post for Java release with its intro, changelog and wiki page
 	 */
 	private async createPost( entry: JavaPatchNote, announced: JavaPatchNote ): Promise<Post> {
-		const { body } = JSON.parse( await ReleaseFeedUtil.request( `https://launchercontent.mojang.com/v2/${ entry.contentPath }` ) ) as { body: string };
+		const { body } = JSON.parse( await ReleaseFeedUtil.request( ReleaseFeedUtil.uncached( `https://launchercontent.mojang.com/v2/${ entry.contentPath }` ) ) ) as { body: string };
 		const version = this.getVersion( entry );
 		const slug = ReleaseFeedUtil.slugify( announced.title );
 

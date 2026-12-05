@@ -44,7 +44,8 @@ export class ChangelogArticles {
 	 */
 	private static async findArticle( slug: string, getArticles: () => Promise<Article[]> ): Promise<{ url: string; article: string } | undefined> {
 		const address = `https://www.minecraft.net/article/${ slug }`;
-		const page = await ReleaseFeedUtil.find( address );
+		// Localized page, since redirect from address leads to cached one
+		const page = await ReleaseFeedUtil.find( ReleaseFeedUtil.uncached( `https://www.minecraft.net/en-us/article/${ slug }` ) );
 		const banner = page && /<meta property="og:image" content="([^"]+)"/.exec( await page.text() )?.[1];
 		if ( banner ) return { url: ReleaseFeedUtil.decode( banner ), article: address };
 

@@ -42,6 +42,25 @@ export class ReleaseFeedUtil {
 	}
 
 	/**
+	 * Same address with path letters percent-encoded by current second, a cache key CDNs ignoring query strings haven't stored yet
+	 */
+	public static uncached( url: string ): string {
+		const parsed = new URL( url );
+		const chars = [ ...parsed.pathname ];
+
+		// First segment stays readable, since minecraft.net reads its locale from it
+		const start = parsed.pathname.indexOf( '/', 1 );
+		const letters = chars.flatMap( ( char, index ) => index > start && /[a-z]/i.test( char ) ? [ index ] : [] ).slice( 0, 20 );
+
+		// Combinations repeat after 2^letters - 1 seconds, past CDN cache lifetimes of up to 5 minutes for 9 letters or more
+		const mask = Math.floor( Date.now() / 1000 ) % ( 2 ** letters.length - 1 ) + 1;
+		letters.forEach( ( index, bit ) => {
+			if ( mask & 2 ** bit ) chars[index] = `%${ chars[index].charCodeAt( 0 ).toString( 16 ).toUpperCase() }`;
+		} );
+		return `${ parsed.origin }${ chars.join( '' ) }${ parsed.search }`;
+	}
+
+	/**
 	 * First paragraph before first given heading as plain text, skipping publishing and update dates
 	 */
 	public static getIntro( html: string, heading: string ): string {
