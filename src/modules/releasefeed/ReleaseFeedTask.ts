@@ -38,6 +38,9 @@ export default class ReleaseFeedTask extends Task {
 	private articles?: Promise<Article[]>;
 	private videos?: Promise<Videos>;
 
+	// Set during check, so slow one isn't overlapped by next
+	private running = false;
+
 	constructor( config: ReleaseFeedConfig, channel: SendableChannels ) {
 		super();
 
@@ -59,22 +62,28 @@ export default class ReleaseFeedTask extends Task {
 	}
 
 	/**
-	 * Posts new releases, then runs image, accent and video checks for tracked posts
+	 * Posts new releases, then runs image, accent and video checks for tracked posts, unless previous check is still running
 	 */
 	protected async run(): Promise<void> {
+		if ( this.running ) return;
+		this.running = true;
 		this.articles = undefined;
 		this.videos = undefined;
 
-		for ( const [ source, releases ] of Object.entries( this.sources ) ) {
-			try {
-				await this.postReleases( source, await releases.getReleases() );
-			} catch ( error ) {
-				ReleaseFeedTask.logger.error( `[${ this.id }] Could not check ${ source } releases`, error );
+		try {
+			for ( const [ source, releases ] of Object.entries( this.sources ) ) {
+				try {
+					await this.postReleases( source, await releases.getReleases() );
+				} catch ( error ) {
+					ReleaseFeedTask.logger.error( `[${ this.id }] Could not check ${ source } releases`, error );
+				}
 			}
-		}
 
-		for ( const column of Object.keys( this.completers ) as Column[] ) {
-			await this.updateTrackedPosts( column );
+			for ( const column of Object.keys( this.completers ) as Column[] ) {
+				await this.updateTrackedPosts( column );
+			}
+		} finally {
+			this.running = false;
 		}
 	}
 
@@ -89,7 +98,7 @@ export default class ReleaseFeedTask extends Task {
 			const key = `${ source }:${ release.id }`;
 			if ( known.has( key ) ) continue;
 
-			// Claims release, unless overlapping check already did
+			// Claims release, unless source listed it twice
 			const claimed = BotConfig.database.prepare( 'INSERT OR IGNORE INTO release_feed (release) VALUES (?)' ).run( key ).changes > 0;
 			if ( !claimed || firstCheck ) continue;
 
