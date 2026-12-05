@@ -28,15 +28,18 @@ export default class ReleaseFeedTask extends Task {
 	private readonly channel: SendableChannels;
 	private readonly sources: Record<string, ReleaseSource>;
 
-	private readonly completers: Record<Column, ( container: APIContainerComponent, value: string ) => Promise<Completion>> = {
+	private readonly completers: Record<Column, ( container: APIContainerComponent, value: string, post: string ) => Promise<Completion>> = {
 		article: ( container, slug ) => this.completeImage( container, slug ),
 		parent: ( container, parent ) => this.completeAccent( container, parent ),
-		version: ( container, version ) => this.completeVideos( container, version ),
+		version: ( container, version, post ) => this.completeVideos( container, version, post ),
 	};
 
 	// Fetched once per check and reused
 	private articles?: Promise<Article[]>;
 	private videos?: Promise<Videos>;
+
+	// Set while check runs
+	private running = false;
 
 	constructor( config: ReleaseFeedConfig, channel: SendableChannels ) {
 		super();
@@ -59,22 +62,28 @@ export default class ReleaseFeedTask extends Task {
 	}
 
 	/**
-	 * Posts new releases, then runs image, accent and video checks for tracked posts
+	 * Posts new releases, then runs image, accent and video checks for tracked posts, unless previous check is still running
 	 */
 	protected async run(): Promise<void> {
+		if ( this.running ) return;
+		this.running = true;
 		this.articles = undefined;
 		this.videos = undefined;
 
-		for ( const [ source, releases ] of Object.entries( this.sources ) ) {
-			try {
-				await this.postReleases( source, await releases.getReleases() );
-			} catch ( error ) {
-				ReleaseFeedTask.logger.error( `[${ this.id }] Could not check ${ source } releases`, error );
+		try {
+			for ( const [ source, releases ] of Object.entries( this.sources ) ) {
+				try {
+					await this.postReleases( source, await releases.getReleases() );
+				} catch ( error ) {
+					ReleaseFeedTask.logger.error( `[${ this.id }] Could not check ${ source } releases`, error );
+				}
 			}
-		}
 
-		for ( const column of Object.keys( this.completers ) as Column[] ) {
-			await this.updateTrackedPosts( column );
+			for ( const column of Object.keys( this.completers ) as Column[] ) {
+				await this.updateTrackedPosts( column );
+			}
+		} finally {
+			this.running = false;
 		}
 	}
 
@@ -89,7 +98,7 @@ export default class ReleaseFeedTask extends Task {
 			const key = `${ source }:${ release.id }`;
 			if ( known.has( key ) ) continue;
 
-			// Claims release, unless overlapping check already did
+			// Claims release, unless source listed it twice
 			const claimed = BotConfig.database.prepare( 'INSERT OR IGNORE INTO release_feed (release) VALUES (?)' ).run( key ).changes > 0;
 			if ( !claimed || firstCheck ) continue;
 
@@ -152,7 +161,7 @@ export default class ReleaseFeedTask extends Task {
 	 */
 	private async complete( column: Column, container: APIContainerComponent, value: string, post: string ): Promise<Completion> {
 		try {
-			return await this.completers[column]( container, value );
+			return await this.completers[column]( container, value, post );
 		} catch ( error ) {
 			ReleaseFeedTask.logger.error( `[${ this.id }] Could not complete ${ column } of ${ post }`, error );
 			return { waiting: true };
@@ -208,11 +217,22 @@ export default class ReleaseFeedTask extends Task {
 	}
 
 	/**
-	 * Links published slicedlime videos about version
+	 * Links published slicedlime videos about version, waiting for missing ones until their channel covers newer version
 	 */
-	private async completeVideos( container: APIContainerComponent, version: string ): Promise<Completion> {
-		const linked = SlicedlimeVideos.link( container, version, await ( this.videos ??= SlicedlimeVideos.getVideos() ) );
-		return { container: linked, waiting: SlicedlimeVideos.isWaiting( linked ?? container, version ) };
+	private async completeVideos( container: APIContainerComponent, version: string, post: string ): Promise<Completion> {
+		const videos = await ( this.videos ??= SlicedlimeVideos.getVideos() );
+		const linked = SlicedlimeVideos.link( container, version, videos );
+		return { container: linked, waiting: SlicedlimeVideos.isWaiting( linked ?? container, videos, this.getNewerVersions( post ) ) };
+	}
+
+	/**
+	 * Names of Java versions posted after message, none for post not sent yet
+	 */
+	private getNewerVersions( post: string ): string[] {
+		const releases = BotConfig.database.prepare(
+			'SELECT release FROM release_feed WHERE release LIKE \'java:%\' AND CAST( message AS INTEGER ) > ( SELECT CAST( message AS INTEGER ) FROM release_feed WHERE message = ? )'
+		).pluck().all( post ) as string[];
+		return releases.flatMap( release => JavaReleases.getVersionName( release.slice( 'java:'.length ) ) ?? [] );
 	}
 
 	public asString(): string {

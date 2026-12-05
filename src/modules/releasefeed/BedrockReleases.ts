@@ -18,11 +18,11 @@ export class BedrockReleases {
 	}
 
 	/**
-	 * Bedrock releases from feedback site section, newest first
+	 * Bedrock releases from feedback site section, newest first, bypassing cache
 	 */
 	public async getReleases(): Promise<Release[]> {
 		const { articles } = JSON.parse( await ReleaseFeedUtil.request(
-			`https://feedback.minecraft.net/api/v2/help_center/en-us/sections/${ this.section }/articles.json?sort_by=created_at&sort_order=desc&per_page=10`
+			`https://feedback.minecraft.net/api/v2/help_center/en-us/sections/${ this.section }/articles.json?sort_by=created_at&sort_order=desc&per_page=10&t=${ Date.now() }`
 		) ) as { articles: FeedbackArticle[] };
 
 		return articles.flatMap( article => {
