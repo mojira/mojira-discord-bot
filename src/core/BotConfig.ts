@@ -115,6 +115,7 @@ export interface ReleaseFeedConfig {
 	interval: number;
 	emoji: string;
 	publish?: boolean;
+	youtubeKey?: string;
 }
 
 export default class BotConfig {
