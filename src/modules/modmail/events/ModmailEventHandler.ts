@@ -242,10 +242,10 @@ export default class ModmailEventHandler implements EventHandler<'messageCreate'
 	private async forward( origin: Message, thread: ThreadChannel ): Promise<void> {
 		const replyTo = await ModmailUtil.findCopy( origin.client, origin.reference?.messageId ?? '' );
 
-		const copy = await thread.send( {
-			...ModmailUtil.getPayload( origin ),
+		const copy = await ModmailUtil.withPayload( origin, payload => thread.send( {
+			...payload,
 			reply: replyTo && { messageReference: replyTo.id, failIfNotExists: false },
-		} );
+		} ) );
 
 		await ModmailUtil.markDelivered( origin, thread.id, copy.id );
 	}

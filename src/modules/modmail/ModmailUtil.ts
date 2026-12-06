@@ -1,4 +1,4 @@
-import { BaseMessageOptions, Client, ComponentType, ContainerBuilder, DiscordAPIError, DMChannel, Message, MessageFlags, PartialMessage, RESTJSONErrorCodes, Routes, SectionBuilder, Snowflake, SnowflakeUtil, TextBasedChannel, TextDisplayBuilder, ThreadChannel } from 'discord.js';
+import { ApplicationEmoji, BaseMessageOptions, Client, ComponentType, ContainerBuilder, DiscordAPIError, DMChannel, Message, MessageFlags, PartialMessage, RESTJSONErrorCodes, Routes, SectionBuilder, Snowflake, SnowflakeUtil, TextBasedChannel, TextDisplayBuilder, ThreadChannel } from 'discord.js';
 import log4js from 'log4js';
 import BotConfig from '../../core/BotConfig.js';
 import DiscordUtil from '../../util/DiscordUtil.js';
@@ -20,6 +20,15 @@ export class ModmailUtil {
 	private static logger = log4js.getLogger( 'ModmailUtil' );
 
 	private static readonly maxPreviewLength = 200;
+
+	// Custom emoji markup, capturing animated flag, name and ID
+	private static readonly emojiPattern = /<(a?):(\w+):(\d+)>/g;
+
+	private static readonly emojiPrefix = 'modmail_';
+	private static readonly maxEmojis = 25;
+
+	// Pending or finished uploads by original emoji ID, least recently used first
+	private static readonly emojis = new Map<Snowflake, Promise<ApplicationEmoji | undefined>>();
 
 	private static readonly queues = new Map<Snowflake, Promise<void>>();
 
@@ -237,7 +246,7 @@ export class ModmailUtil {
 		await this.mark( origin, thread, sender, dmMessage, threadMessage, '📬' );
 
 		if ( first ) {
-			await this.updatePreview( thread, origin.content );
+			await this.updatePreview( thread, await this.getContent( origin ) );
 		}
 	}
 
@@ -271,17 +280,93 @@ export class ModmailUtil {
 	}
 
 	/**
-	 * The content of a message as it is sent to the other side
+	 * Passes copy of message to send, with custom emojis bot can't use replaced by their uploads
 	 */
-	public static getPayload( message: Message ): BaseMessageOptions {
-		return {
-			content: message.content,
+	public static async withPayload<T>( message: Message, send: ( payload: BaseMessageOptions ) => Promise<T> ): Promise<T> {
+		return send( {
+			content: await this.getContent( message ),
 			files: message.attachments.map( file => ( {
 				attachment: file.url,
 				name: file.name ?? undefined,
 			} ) ),
 			allowedMentions: { parse: [] },
-		};
+		} );
+	}
+
+	/**
+	 * Content of message with custom emojis bot can't use replaced by their uploads
+	 */
+	private static async getContent( message: Message ): Promise<string> {
+		const emojis = await this.getEmojis( message );
+		return message.content.replace( this.emojiPattern, ( markup, animated: string, name: string, id: string ) => {
+			const copy = emojis.get( id );
+			return copy ? `<${ animated }:${ name }:${ copy.id }>` : markup;
+		} );
+	}
+
+	/**
+	 * Uploads of custom emojis in message bot can't use, by original ID
+	 */
+	private static async getEmojis( message: Message ): Promise<Map<Snowflake, ApplicationEmoji>> {
+		const foreign = new Map( [ ...message.content.matchAll( this.emojiPattern ) ]
+			.filter( ( [ , , , id ] ) => message.client.emojis.resolve( id ) === null )
+			.map( ( [ , animated, , id ] ) => [ id, animated === 'a' ] ) );
+
+		const emojis = new Map<Snowflake, ApplicationEmoji>();
+		await Promise.all( [ ...foreign ].map( async ( [ id, animated ] ) => {
+			const emoji = await this.getEmoji( message.client, id, animated );
+			if ( emoji ) emojis.set( id, emoji );
+		} ) );
+		return emojis;
+	}
+
+	/**
+	 * Kept or new upload of custom emoji, deleting least recently used uploads beyond limit
+	 */
+	private static getEmoji( client: Client<true>, id: Snowflake, animated: boolean ): Promise<ApplicationEmoji | undefined> {
+		const emoji = this.emojis.get( id ) ?? this.uploadEmoji( client, id, animated );
+
+		// Marks upload as most recently used
+		this.emojis.delete( id );
+		this.emojis.set( id, emoji );
+
+		for ( const [ oldest, upload ] of this.emojis ) {
+			if ( this.emojis.size <= this.maxEmojis ) break;
+			this.emojis.delete( oldest );
+			void upload.then( old => old?.delete() ).catch( ( err: unknown ) => {
+				this.logger.warn( `Error while deleting uploaded emoji ${ oldest }`, err );
+			} );
+		}
+		return emoji;
+	}
+
+	/**
+	 * Uploads custom emoji as app emoji, untracking it if upload fails
+	 */
+	private static async uploadEmoji( client: Client<true>, id: Snowflake, animated: boolean ): Promise<ApplicationEmoji | undefined> {
+		try {
+			return await client.application.emojis.create( {
+				attachment: `https://cdn.discordapp.com/emojis/${ id }.${ animated ? 'gif' : 'png' }`,
+				name: `${ this.emojiPrefix }${ id }`,
+			} );
+		} catch ( err ) {
+			this.logger.warn( `Error while uploading emoji ${ id }`, err );
+			this.emojis.delete( id );
+			return undefined;
+		}
+	}
+
+	/**
+	 * Deletes all uploads, including ones left from previous run
+	 */
+	public static async clearEmojis( client: Client ): Promise<void> {
+		this.emojis.clear();
+		try {
+			const emojis = await client.application?.emojis.fetch();
+			await Promise.all( emojis?.filter( emoji => emoji.name?.startsWith( this.emojiPrefix ) ).map( emoji => emoji.delete() ) ?? [] );
+		} catch ( err ) {
+			this.logger.warn( 'Error while deleting uploaded emojis', err );
+		}
 	}
 
 	/**
