@@ -272,5 +272,6 @@ releaseFeed:
   # Optional; false by default.
   publish: <boolean>
 
-  # YouTube Data API v3 key for slicedlime videos, fallback to RSS feed if not provided.
+  # YouTube Data API v3 key for finding slicedlime videos.
+  # Optional; RSS feeds are used by default.
   youtubeKey: <string>
