@@ -7,7 +7,9 @@ export class AccentColor {
 	private static readonly lightness = 0.6;
 	private static readonly minSaturation = 0.45;
 	private static readonly maxSaturation = 0.85;
-	private static readonly greySaturation = 0.08;
+	private static readonly greySaturation = 0.1;
+	private static readonly colorSaturation = 0.3;
+	private static readonly minColorShare = 0.2;
 
 	/**
 	 * Accent from centre of largest group of similar pixels in JPEG image, found by k-means clustering
@@ -43,7 +45,23 @@ export class AccentColor {
 			centers = centers.map( ( center, cluster ) => sizes[cluster] > 0 ? sums[cluster].map( sum => sum / sizes[cluster] ) : center );
 		}
 
-		return this.toAccent( centers[sizes.indexOf( Math.max( ...sizes ) )] );
+		// Large strongly colored group replaces grey largest one
+		const groups = centers.map( ( center, index ) => ( { center, size: sizes[index] } ) ).sort( ( a, b ) => b.size - a.size );
+		const colored = this.getSaturation( groups[0].center ) < this.greySaturation
+			? groups.find( group => this.getSaturation( group.center ) >= this.colorSaturation && group.size >= this.minColorShare * pixels.length )
+			: undefined;
+		return this.toAccent( ( colored ?? groups[0] ).center );
+	}
+
+	/**
+	 * HSL saturation of color
+	 */
+	private static getSaturation( color: number[] ): number {
+		const [ red, green, blue ] = color.map( channel => channel / 255 );
+		const max = Math.max( red, green, blue );
+		const min = Math.min( red, green, blue );
+		const chroma = max - min;
+		return chroma === 0 ? 0 : chroma / ( 1 - Math.abs( max + min - 1 ) );
 	}
 
 	/**
@@ -58,7 +76,7 @@ export class AccentColor {
 			: max === red ? 60 * ( ( ( green - blue ) / chroma + 6 ) % 6 )
 				: max === green ? 60 * ( ( blue - red ) / chroma + 2 )
 					: 60 * ( ( red - green ) / chroma + 4 );
-		const original = chroma === 0 ? 0 : chroma / ( 1 - Math.abs( max + min - 1 ) );
+		const original = this.getSaturation( color );
 		const saturation = original < this.greySaturation ? 0 : Math.min( this.maxSaturation, Math.max( this.minSaturation, original ) );
 
 		// Standard HSL to RGB conversion
