@@ -216,6 +216,7 @@ export default class MojiraBot {
 			}
 
 			if ( BotConfig.modmailEnabled ) {
+				await ModmailUtil.clearEmojis( this.client );
 				this.logger.info( 'Catching up on modmail...' );
 				await new ModmailCatchUp().run( this.client );
 				this.logger.info( 'Fully caught up on modmail.' );
@@ -303,6 +304,9 @@ export default class MojiraBot {
 
 		try {
 			TaskScheduler.clearAll();
+			if ( BotConfig.modmailEnabled ) {
+				await ModmailUtil.clearEmojis( this.client );
+			}
 			await this.client.destroy();
 			this.running = false;
 			this.logger.info( 'MojiraBot has been successfully shut down.' );

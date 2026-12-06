@@ -36,10 +36,10 @@ export default class ModmailThreadEventHandler implements EventHandler<'messageC
 			const user = await origin.client.users.fetch( userId );
 			const replyTo = await ModmailUtil.findCopy( origin.client, origin.reference?.messageId ?? '' );
 
-			const dm = await user.send( {
-				...ModmailUtil.getPayload( origin ),
+			const dm = await ModmailUtil.withPayload( origin, payload => user.send( {
+				...payload,
 				reply: replyTo && { messageReference: replyTo.id, failIfNotExists: false },
-			} );
+			} ) );
 
 			await ModmailUtil.markDelivered( origin, origin.channelId, dm.id );
 		} catch ( e ) {

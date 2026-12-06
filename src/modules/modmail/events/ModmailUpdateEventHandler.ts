@@ -19,7 +19,7 @@ export default class ModmailUpdateEventHandler {
 				return;
 			}
 
-			await copy.channel.messages.edit( copy.id, { ...ModmailUtil.getPayload( origin ), attachments: [] } );
+			await ModmailUtil.withPayload( origin, payload => copy.channel.messages.edit( copy.id, { ...payload, attachments: [] } ) );
 		} catch ( e ) {
 			this.logger.error( e );
 			await ModmailUtil.markFailed( origin );
