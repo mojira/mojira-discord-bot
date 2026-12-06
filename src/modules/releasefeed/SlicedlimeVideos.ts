@@ -15,17 +15,36 @@ export class SlicedlimeVideos {
 	};
 
 	/**
-	 * Latest videos of each channel by kind
+	 * Latest videos of each channel by kind, from YouTube API if keyed, RSS feed otherwise
 	 */
-	public static async getVideos(): Promise<Videos> {
+	public static async getVideos( key?: string ): Promise<Videos> {
 		const videos: Videos = {};
 		for ( const [ kind, channel ] of Object.entries( this.channels ) ) {
-			const feed = await ReleaseFeedUtil.request( `https://www.youtube.com/feeds/videos.xml?channel_id=${ channel }` );
-			videos[kind] = [ ...feed.matchAll( /<yt:videoId>([^<]+)<\/yt:videoId>[\s\S]*?<title>([^<]*)<\/title>/g ) ]
-				.map( ( [ , id, title ] ) => ( { id, title: ReleaseFeedUtil.decode( title ) } ) );
+			videos[kind] = key ? await this.getUploads( channel, key ) : await this.getFeed( channel );
 		}
 
 		return videos;
+	}
+
+	/**
+	 * Latest uploads of channel from YouTube API
+	 */
+	private static async getUploads( channel: string, key: string ): Promise<Video[]> {
+		// Uploads playlist ID is channel ID with UU instead of UC
+		const { items } = JSON.parse( await ReleaseFeedUtil.request(
+			`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=15&playlistId=UU${ channel.slice( 2 ) }`,
+			{ 'X-Goog-Api-Key': key }
+		) ) as { items: { snippet: { title: string; resourceId: { videoId: string } } }[] };
+		return items.map( ( { snippet } ) => ( { id: snippet.resourceId.videoId, title: snippet.title } ) );
+	}
+
+	/**
+	 * Latest videos of channel from RSS feed
+	 */
+	private static async getFeed( channel: string ): Promise<Video[]> {
+		const feed = await ReleaseFeedUtil.request( `https://www.youtube.com/feeds/videos.xml?channel_id=${ channel }` );
+		return [ ...feed.matchAll( /<yt:videoId>([^<]+)<\/yt:videoId>[\s\S]*?<title>([^<]*)<\/title>/g ) ]
+			.map( ( [ , id, title ] ) => ( { id, title: ReleaseFeedUtil.decode( title ) } ) );
 	}
 
 	/**

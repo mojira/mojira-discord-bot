@@ -271,3 +271,6 @@ releaseFeed:
   # Whether the bot should automatically publish release posts, if the channel is an announcement channel.
   # Optional; false by default.
   publish: <boolean>
+
+  # YouTube Data API v3 key for slicedlime videos, fallback to RSS feed if not provided.
+  youtubeKey: <string>

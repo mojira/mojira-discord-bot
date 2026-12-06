@@ -220,7 +220,7 @@ export default class ReleaseFeedTask extends Task {
 	 * Links published slicedlime videos about version, waiting for missing ones until their channel covers newer version
 	 */
 	private async completeVideos( container: APIContainerComponent, version: string, post: string ): Promise<Completion> {
-		const videos = await ( this.videos ??= SlicedlimeVideos.getVideos() );
+		const videos = await ( this.videos ??= SlicedlimeVideos.getVideos( this.config.youtubeKey ) );
 		const linked = SlicedlimeVideos.link( container, version, videos );
 		return { container: linked, waiting: SlicedlimeVideos.isWaiting( linked ?? container, videos, this.getNewerVersions( post ) ) };
 	}

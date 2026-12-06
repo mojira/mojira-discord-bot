@@ -12,15 +12,15 @@ export class ReleaseFeedUtil {
 	/**
 	 * Response text of URL, failing on error status or timeout
 	 */
-	public static async request( url: string ): Promise<string> {
-		return ( await this.get( url ) ).text();
+	public static async request( url: string, headers?: Record<string, string> ): Promise<string> {
+		return ( await this.get( url, headers ) ).text();
 	}
 
 	/**
 	 * Response of URL, failing on error status or timeout
 	 */
-	public static async get( url: string ): Promise<Response> {
-		const response = await this.find( url );
+	public static async get( url: string, headers?: Record<string, string> ): Promise<Response> {
+		const response = await this.find( url, headers );
 		if ( response === undefined ) {
 			throw new Error( `${ url } responded with 404` );
 		}
@@ -31,8 +31,8 @@ export class ReleaseFeedUtil {
 	/**
 	 * Response of URL, unless it doesn't exist, failing on other error statuses or timeout
 	 */
-	public static async find( url: string ): Promise<Response | undefined> {
-		const response = await fetch( url, { headers: { 'User-Agent': 'Mojira' }, signal: AbortSignal.timeout( this.requestTimeout ) } );
+	public static async find( url: string, headers?: Record<string, string> ): Promise<Response | undefined> {
+		const response = await fetch( url, { headers: { 'User-Agent': 'Mojira', ...headers }, signal: AbortSignal.timeout( this.requestTimeout ) } );
 		if ( response.status === 404 ) return undefined;
 		if ( !response.ok ) {
 			throw new Error( `${ url } responded with ${ response.status }` );
