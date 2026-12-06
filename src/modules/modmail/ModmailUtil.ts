@@ -246,7 +246,7 @@ export class ModmailUtil {
 		await this.mark( origin, thread, sender, dmMessage, threadMessage, '📬' );
 
 		if ( first ) {
-			await this.updatePreview( thread, origin.content );
+			await this.updatePreview( thread, await this.getContent( origin ) );
 		}
 	}
 
@@ -283,17 +283,24 @@ export class ModmailUtil {
 	 * Passes copy of message to send, with custom emojis bot can't use replaced by their uploads
 	 */
 	public static async withPayload<T>( message: Message, send: ( payload: BaseMessageOptions ) => Promise<T> ): Promise<T> {
-		const emojis = await this.getEmojis( message );
 		return send( {
-			content: message.content.replace( this.emojiPattern, ( markup, animated: string, name: string, id: string ) => {
-				const copy = emojis.get( id );
-				return copy ? `<${ animated }:${ name }:${ copy.id }>` : markup;
-			} ),
+			content: await this.getContent( message ),
 			files: message.attachments.map( file => ( {
 				attachment: file.url,
 				name: file.name ?? undefined,
 			} ) ),
 			allowedMentions: { parse: [] },
+		} );
+	}
+
+	/**
+	 * Content of message with custom emojis bot can't use replaced by their uploads
+	 */
+	private static async getContent( message: Message ): Promise<string> {
+		const emojis = await this.getEmojis( message );
+		return message.content.replace( this.emojiPattern, ( markup, animated: string, name: string, id: string ) => {
+			const copy = emojis.get( id );
+			return copy ? `<${ animated }:${ name }:${ copy.id }>` : markup;
 		} );
 	}
 
