@@ -110,7 +110,7 @@ export class IssueUtil {
 		if ( shownInvoker ) {
 			const avatar = await UploadedEmojiUtil.getAvatar( shownInvoker );
 			const parts = [ `${ avatar ? `${ avatar } ` : '' }Mentioned by **${ escapeMarkdown( shownInvoker.username ) }**` ];
-			if ( more ) parts.push( `${ AppEmojiUtil.get( 'search' ) } [View all ${ fitting.length } issues](${ searchUrl( fitting ) })` );
+			if ( more ) parts.push( `${ AppEmojiUtil.get( 'search' ) } [All ${ fitting.length } issues](${ searchUrl( fitting ) })` );
 			this.addSeparator( preview, false ).addTextDisplayComponents( text => text.setContent( `-# ${ parts.map( part => part.replace( / /g, ' ' ) ).join( '   ' ) }` ) );
 		} else if ( more ) {
 			this.addLink( this.addSeparator( preview, false ), `View all ${ fitting.length } issues`, searchUrl( fitting ) );
