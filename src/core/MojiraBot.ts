@@ -22,6 +22,7 @@ import TaskScheduler from './tasks/TaskScheduler.js';
 import VersionFeedTask from '../modules/feeds/VersionFeedTask.js';
 import DiscordUtil from '../util/DiscordUtil.js';
 import { AppEmojiUtil } from '../util/AppEmojiUtil.js';
+import { UploadedEmojiUtil } from '../util/UploadedEmojiUtil.js';
 import { ModmailUtil } from '../modules/modmail/ModmailUtil.js';
 import { RoleSelectionUtil } from '../modules/roles/RoleSelectionUtil.js';
 import InteractionEventHandler from './events/InteractionEventHandler.js';
@@ -218,7 +219,6 @@ export default class MojiraBot {
 			}
 
 			if ( BotConfig.modmailEnabled ) {
-				await ModmailUtil.clearEmojis( this.client );
 				this.logger.info( 'Catching up on modmail...' );
 				await new ModmailCatchUp().run( this.client );
 				this.logger.info( 'Fully caught up on modmail.' );
@@ -306,9 +306,7 @@ export default class MojiraBot {
 
 		try {
 			TaskScheduler.clearAll();
-			if ( BotConfig.modmailEnabled ) {
-				await ModmailUtil.clearEmojis( this.client );
-			}
+			await UploadedEmojiUtil.clear();
 			await this.client.destroy();
 			this.running = false;
 			this.logger.info( 'MojiraBot has been successfully shut down.' );

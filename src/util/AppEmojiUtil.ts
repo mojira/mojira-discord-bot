@@ -8,9 +8,6 @@ export class AppEmojiUtil {
 
 	private static readonly folder = 'assets/app-emojis';
 
-	// App emojis managed by ModMail
-	private static readonly ignoredPrefix = 'modmail_';
-
 	// Synced app emojis by name
 	private static readonly emojis = new Map<string, ApplicationEmoji>();
 
@@ -23,8 +20,7 @@ export class AppEmojiUtil {
 			const names = new Set( ( await readdir( this.folder ) )
 				.filter( file => path.extname( file ) === '.png' )
 				.map( file => path.basename( file, '.png' ) ) );
-			const emojis = ( await application.emojis.fetch() )
-				.filter( emoji => emoji.name !== null && !emoji.name.startsWith( this.ignoredPrefix ) );
+			const emojis = await application.emojis.fetch();
 
 			for ( const emoji of emojis.values() ) {
 				if ( emoji.name !== null && names.delete( emoji.name ) ) this.emojis.set( emoji.name, emoji );

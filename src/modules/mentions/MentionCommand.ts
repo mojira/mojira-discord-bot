@@ -35,8 +35,8 @@ export default class MentionCommand extends Command {
 		let preview: MessageReplyOptions;
 		try {
 			const container = args.length === 1
-				? await IssueUtil.getPreview( args[0], message.author.id )
-				: await IssueUtil.getCompactPreview( args, message.author.id, MentionCommand.listedIssues );
+				? await IssueUtil.getPreview( args[0], message.author.id, message.author )
+				: await IssueUtil.getCompactPreview( args, message.author.id, MentionCommand.listedIssues, undefined, message.author );
 			preview = { components: [container], flags: MessageFlags.IsComponentsV2 };
 		} catch ( error ) {
 			const { message: errorMessage } = error as Error;
