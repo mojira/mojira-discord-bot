@@ -48,11 +48,19 @@ forbiddenTicketPrefix: <string>
 # When omitted or empty, no prefix is required for posting embeds.
 requiredTicketPrefix: <string>
 
-# An emoji or emoji ID which, when reacted to a bot embed, deletes it.
-embedDeletionEmoji: <string>
+# Settings about the bot's issue previews.
+previews:
+  # An emoji or emoji ID which, when reacted to a bot embed, deletes it.
+  deletionEmoji: <string>
 
-# The maximum number of results returned by the jira search command.
-maxSearchResults: <number>
+  # The minimum number of comments and votes for them to be shown in single issue previews.
+  minComments: <number>
+  minVotes: <number>
+
+# Settings about the search command.
+search:
+  # The maximum number of results returned by the jira search command.
+  maxResults: <number>
 
 # The projects the bot should be able to find tickets for.
 projects:
@@ -186,7 +194,7 @@ roleGroups:
 
 # A list of feeds that should be sent when there are unknown tickets in a specific filter.
 filterFeeds:
-    # The filter's JQL query.
+    # The filter's JQL query. Its ORDER BY clause sets the order of issues in previews, with issues edited into a preview appended.
   - jql: <string>
 
     # The JQL query for which tickets should be allowed to be reposted that have been posted previously.
@@ -203,11 +211,11 @@ filterFeeds:
     # Optional; none by default.
     filterFeedEmoji: <string>
 
-    # The title for this feed embed.
-    # {{num}} will be replaced by the number of ticket(s).
+    # The heading of feed previews.
+    # {{num}} will be replaced by the number of issues.
     title: <string>
     
-    # The message accompanying this feed embed, in case there's only one ticket.
+    # The heading of feed previews with only one issue.
     # If this is not set, `title` will be used instead.
     titleSingle: <string>
 
@@ -215,8 +223,33 @@ filterFeeds:
     # Optional; false by default.
     publish: <boolean>
 
+    # The details shown next to each issue ID in feed previews, in this order.
+    # Optional; only the status by default.
+    details:
+      # Either the status, or the priority instead if there is one. Optional; none by default.
+      status: <status|priority>
+      # Whether the creation time should be shown. Optional; false by default.
+      created: <boolean>
+      # Whether the reporter should be shown. Optional; false by default.
+      reporter: <boolean>
+      # The minimum number of comments and votes for them to be shown. Optional; not shown by default.
+      comments: <number>
+      votes: <number>
+
+    # The name of the app emoji before the heading of feed previews.
+    # Optional; none by default.
+    titleEmoji: <string>
+
+    # The time in milliseconds since the last preview's newest issue in which new issues are edited into it while it has room.
+    # Only for feeds that aren't cached. Optional; 0 by default.
+    joinWindow: <number>
+
+    # Whether a single issue that can't be edited into the last preview should be held until more appear or the join window passes.
+    # Only for feeds that aren't cached. Optional; false by default.
+    holdSingle: <boolean>
+
     # Whether the bot should cache tickets in the filter feed.
-    # If false, the variable {{lastRun}} should be included in the jql, but when true, the filter feed will be less efficient.
+    # If false, the variable {{lastRun}} should be included in the jql and issues past the first 10 are held for the next preview, but when true, the filter feed will be less efficient.
     # Optional; true by default.
     cached: <boolean>
   
@@ -264,9 +297,6 @@ releaseFeed:
 
   # The interval of the check for new releases, in seconds.
   interval: <number>
-
-  # The emoji in front of the "Written By" line.
-  emoji: <string>
 
   # Whether the bot should automatically publish release posts, if the channel is an announcement channel.
   # Optional; false by default.

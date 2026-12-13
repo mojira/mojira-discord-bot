@@ -1,6 +1,7 @@
 import { ReleaseFeedConfig } from '../../core/BotConfig.js';
 import { Post, Release } from './Release.js';
 import { ReleaseFeedUtil } from './ReleaseFeedUtil.js';
+import { AppEmojiUtil } from '../../util/AppEmojiUtil.js';
 
 interface JavaPatchNote {
 	title: string;
@@ -102,7 +103,7 @@ export class JavaReleases {
 		const slug = ReleaseFeedUtil.slugify( announced.title );
 
 		return {
-			author: `${ this.config.emoji } Written By Java Team`,
+			author: `${ AppEmojiUtil.get( 'villager' ) } Written By Java Team`,
 			heading: `Minecraft: Java Edition ${ version }`,
 			intro,
 			changelog: `https://www.minecraft.net/article/${ slug }`,

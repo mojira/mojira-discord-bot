@@ -1,9 +1,8 @@
-import { EmbedBuilder, escapeMarkdown, ChatInputCommandInteraction, MessageFlagsBitField, SharedSlashCommand, SlashCommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, ContainerBuilder, MessageFlags, SharedSlashCommand, SlashCommandBuilder } from 'discord.js';
 import SlashCommand from '../../core/commands/commandHandlers/SlashCommand.js';
 import BotConfig from '../../core/BotConfig.js';
-import MojiraBot from '../../core/MojiraBot.js';
 import { ChannelConfigUtil } from '../../util/ChannelConfigUtil.js';
-import { MarkdownUtil } from '../../util/MarkdownUtil.js';
+import { IssueUtil } from '../../util/IssueUtil.js';
 
 export default class SearchCommand extends SlashCommand {
 	public build(): SharedSlashCommand {
@@ -22,45 +21,34 @@ export default class SearchCommand extends SlashCommand {
 
 		if ( plainArgs == null ) return false;
 
-		try {
-			const embed = new EmbedBuilder();
-			const searchFilter = `(description ~ "${ plainArgs }" OR summary ~ "${ plainArgs }") AND project in (${ BotConfig.projects.join( ', ' ) })`;
-			const searchResults = await MojiraBot.jira.issueSearch.searchForIssuesUsingJqlEnhancedSearch( {
-				jql: searchFilter,
-				maxResults: BotConfig.maxSearchResults,
-				fields: [ 'key', 'summary' ],
-			} );
+		const isPublic = interaction.channel !== null && ChannelConfigUtil.publicSearch( interaction.channel );
+		await interaction.deferReply( isPublic ? {} : { flags: [MessageFlags.Ephemeral] } );
 
-			if ( !searchResults.issues ) {
-				embed.setTitle( `No results found for "${ escapeMarkdown( plainArgs ) }"` );
-				await interaction.reply( { embeds: [embed], flags: [MessageFlagsBitField.Flags.Ephemeral] } );
+		try {
+			const searchFilter = `(description ~ "${ plainArgs }" OR summary ~ "${ plainArgs }") AND project in (${ BotConfig.projects.join( ', ' ) })`;
+			const preview = await IssueUtil.getSearchPreview( searchFilter, plainArgs, BotConfig.maxSearchResults, interaction.user.id );
+
+			if ( preview === undefined ) {
+				await SearchCommand.replyPrivately( interaction, IssueUtil.getNoResultsPreview( plainArgs ), isPublic );
 				return true;
 			}
 
-			embed.setTitle( '**Results:**' );
-			embed.setFooter( { text: interaction.user.tag, iconURL: interaction.user.avatarURL() ?? undefined } );
-
-			for ( const issue of searchResults.issues ) {
-				embed.addFields( {
-					name: issue.key,
-					value: `[${ issue.fields.summary }](https://bugs.mojang.com/browse/${ issue.key })`,
-				} );
-			}
-
-			embed.setDescription( `__[See all results](${ MarkdownUtil.searchUrl( searchFilter ) })__` );
-
-			if ( interaction.channel !== null && ChannelConfigUtil.publicSearch( interaction.channel ) ) {
-				await interaction.reply( { embeds: [embed] } );
-			} else {
-				await interaction.reply( { embeds: [embed], flags: [MessageFlagsBitField.Flags.Ephemeral] } );
-			}
-		} catch {
-			const embed = new EmbedBuilder();
-			embed.setTitle( `No results found for "${ escapeMarkdown( plainArgs ) }"` );
-			await interaction.reply( { embeds: [embed], flags: [MessageFlagsBitField.Flags.Ephemeral] } );
-			return false;
+			await interaction.editReply( { components: [preview], flags: MessageFlags.IsComponentsV2 } );
+		} catch ( error ) {
+			SlashCommand.logger.error( error );
+			await SearchCommand.replyPrivately( interaction, IssueUtil.getNoResultsPreview( plainArgs ), isPublic );
 		}
 
 		return true;
+	}
+
+	/** Shows container only to invoker, replacing deferred reply that's public in public search channels */
+	private static async replyPrivately( interaction: ChatInputCommandInteraction, container: ContainerBuilder, isPublic: boolean ): Promise<void> {
+		if ( !isPublic ) {
+			await interaction.editReply( { components: [container], flags: MessageFlags.IsComponentsV2 } );
+			return;
+		}
+		await interaction.deleteReply();
+		await interaction.followUp( { components: [container], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] } );
 	}
 }

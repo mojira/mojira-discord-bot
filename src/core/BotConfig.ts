@@ -5,6 +5,7 @@ import MojiraBot from './MojiraBot.js';
 import Sqlite3 from 'better-sqlite3';
 import { VersionChangeType } from '../modules/feeds/VersionFeedTask.js';
 import SlashCommandRegister from './commands/commandHandlers/SlashCommandRegister.js';
+import type { IssueDetails } from '../util/IssueUtil.js';
 
 function getOrDefault<T>( configPath: string, defaultValue: T ): T {
 	if ( !config.has( configPath ) ) MojiraBot.logger.debug( `config ${ configPath } not set, assuming default` );
@@ -92,6 +93,10 @@ export interface FilterFeedConfig {
 	title: string;
 	titleSingle?: string;
 	publish?: boolean;
+	details?: IssueDetails;
+	titleEmoji?: string;
+	joinWindow?: number;
+	holdSingle?: boolean;
 	cached?: boolean;
 }
 
@@ -113,7 +118,6 @@ export interface VersionFeedConfig {
 export interface ReleaseFeedConfig {
 	channel: Snowflake;
 	interval: number;
-	emoji: string;
 	publish?: boolean;
 	youtubeKey?: string;
 }
@@ -141,6 +145,8 @@ export default class BotConfig {
 	public static embedDeletionEmoji: string;
 
 	public static maxSearchResults: number;
+	public static minPreviewComments: number;
+	public static minPreviewVotes: number;
 
 	public static projects: string[];
 
@@ -175,9 +181,11 @@ export default class BotConfig {
 		this.forbiddenTicketPrefix = getOrDefault( 'forbiddenTicketPrefix', '' );
 		this.requiredTicketPrefix = getOrDefault( 'requiredTicketPrefix', '' );
 
-		this.embedDeletionEmoji = getOrDefault( 'embedDeletionEmoji', '' );
+		this.embedDeletionEmoji = getOrDefault( 'previews.deletionEmoji', '' );
 
-		this.maxSearchResults = config.get( 'maxSearchResults' );
+		this.maxSearchResults = config.get( 'search.maxResults' );
+		this.minPreviewComments = config.get( 'previews.minComments' );
+		this.minPreviewVotes = config.get( 'previews.minVotes' );
 
 		this.projects = config.get( 'projects' );
 

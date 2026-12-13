@@ -1,5 +1,5 @@
-import BugCommand from '../../../modules/mentions/BugCommand.js';
 import HelpCommand from '../HelpCommand.js';
+import IssueCommand from '../../../modules/mentions/IssueCommand.js';
 import MooCommand from '../MooCommand.js';
 import ModmailCommand from '../../../modules/modmail/ModmailCommand.js';
 import PingCommand from '../PingCommand.js';
@@ -10,8 +10,8 @@ import ShutdownCommand from '../ShutdownCommand.js';
 import TipsCommand from '../TipsCommand.js';
 
 export default {
-	BUG_COMMAND: new BugCommand(),
 	HELP_COMMAND: new HelpCommand(),
+	ISSUE_COMMAND: new IssueCommand(),
 	MODMAIL_COMMAND: new ModmailCommand(),
 	MOO_COMMAND: new MooCommand(),
 	PING_COMMAND: new PingCommand(),

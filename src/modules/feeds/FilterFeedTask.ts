@@ -1,6 +1,6 @@
-import { MentionRegistry } from '../mentions/MentionRegistry.js';
+import { IssueUtil } from '../../util/IssueUtil.js';
 import { FilterFeedConfig } from '../../core/BotConfig.js';
-import { Message, SendableChannels } from 'discord.js';
+import { Message, MessageFlags, SendableChannels } from 'discord.js';
 import log4js from 'log4js';
 import Task from '../../core/tasks/Task.js';
 import { NewsUtil } from '../../util/NewsUtil.js';
@@ -11,24 +11,33 @@ export default class FilterFeedTask extends Task {
 	private static logger = log4js.getLogger( 'FilterFeedTask' );
 	private static lastRunRegex = /\{\{lastRun\}\}/g;
 
+	private feedConfig: FilterFeedConfig;
 	private channel: SendableChannels;
 	private jql: string;
 	private filterFeedEmoji: string;
-	private title: string;
-	private titleSingle: string;
 	private publish: boolean;
+	private joinWindow: number;
+	private holdSingle: boolean;
+
+	// Issues held back for next preview, and when first of them was found
+	private heldTickets: string[] = [];
+	private heldSince = 0;
+
+	// Last post with its issues, and when its newest issue was added
+	private lastPost?: { message: Message, tickets: string[], updated: number };
 
 	private lastRun: number = 0;
 
 	constructor( feedConfig: FilterFeedConfig, channel: SendableChannels ) {
 		super();
 
+		this.feedConfig = feedConfig;
 		this.channel = channel;
 		this.jql = feedConfig.jql;
 		this.filterFeedEmoji = feedConfig.filterFeedEmoji;
-		this.title = feedConfig.title;
-		this.titleSingle = feedConfig.titleSingle || feedConfig.title.replace( /\{\{num\}\}/g, '1' );
 		this.publish = feedConfig.publish ?? false;
+		this.joinWindow = feedConfig.joinWindow ?? 0;
+		this.holdSingle = feedConfig.holdSingle ?? false;
 	}
 
 	protected async init(): Promise<void> {
@@ -55,20 +64,43 @@ export default class FilterFeedTask extends Task {
 			return;
 		}
 
-		if ( unknownTickets.length > 0 ) {
+		const now = new Date().valueOf();
+		// Held issues first, without those already in last post
+		const tickets = [...new Set( [...this.heldTickets, ...unknownTickets] )].filter( ticket => !this.lastPost?.tickets.includes( ticket ) );
+
+		// Issues edited into last post while it has room and its newest issue is within join window
+		const { lastPost } = this;
+		let joining = lastPost && now - lastPost.updated < this.joinWindow ? tickets.slice( 0, IssueUtil.listedIssues - lastPost.tickets.length ) : [];
+
+		if ( joining.length && lastPost ) {
+			const joined = [...lastPost.tickets, ...joining];
 			try {
-				const embed = await MentionRegistry.getMention( unknownTickets, this.channel ).getEmbed();
+				await lastPost.message.edit( { components: [await IssueUtil.getFeedPreview( joined, this.feedConfig )] } );
+				this.lastPost = { message: lastPost.message, tickets: joined, updated: now };
+			} catch ( error ) {
+				// Failed edit drops last post, so joining issues go into new preview
+				FilterFeedTask.logger.error( `[${ this.id }] Could not edit last feed message`, error );
+				this.lastPost = undefined;
+				joining = [];
+			}
+		}
 
-				let filterFeedMessage: Message;
+		const rest = tickets.slice( joining.length );
 
-				if ( unknownTickets.length > 1 ) {
-					embed.setTitle(
-						this.title.replace( /\{\{num\}\}/g, unknownTickets.length.toString() )
-					);
-					filterFeedMessage = await this.channel.send( { embeds: [embed] } );
-				} else {
-					filterFeedMessage = await this.channel.send( { content: this.titleSingle, embeds: [embed] } );
-				}
+		// Lone issue held until more appear or join window passes, those past compact limit held for next preview
+		const since = this.heldTickets.length && rest[0] === this.heldTickets[0] ? this.heldSince : now;
+		const hold = this.holdSingle && rest.length === 1 && now - since < this.joinWindow;
+		unknownTickets = hold ? [] : rest.slice( 0, IssueUtil.listedIssues );
+		const heldTickets = rest.slice( unknownTickets.length );
+		this.heldSince = since;
+
+		try {
+			if ( unknownTickets.length ) {
+				const filterFeedMessage = await this.channel.send( {
+					flags: MessageFlags.IsComponentsV2,
+					components: [await IssueUtil.getFeedPreview( unknownTickets, this.feedConfig )],
+				} );
+				this.lastPost = { message: filterFeedMessage, tickets: unknownTickets, updated: now };
 
 				if ( this.publish ) {
 					NewsUtil.publishMessage( filterFeedMessage ).catch( err => {
@@ -79,12 +111,13 @@ export default class FilterFeedTask extends Task {
 				if ( this.filterFeedEmoji !== undefined ) {
 					await filterFeedMessage.react( this.filterFeedEmoji );
 				}
-			} catch ( error ) {
-				FilterFeedTask.logger.error( `[${ this.id }] Could not send Discord message`, error );
-				return;
 			}
+		} catch ( error ) {
+			FilterFeedTask.logger.error( `[${ this.id }] Could not send Discord message`, error );
+			return;
 		}
 
+		this.heldTickets = heldTickets;
 		this.lastRun = new Date().valueOf();
 	}
 

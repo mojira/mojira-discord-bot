@@ -19,15 +19,6 @@ export class ChannelConfigUtil {
 		return false;
 	}
 
-	// Indicates in the channel's description that mention embeds will have limited information.
-	// Tag: ~limited-info
-	public static limitedInfo( channel: TextBasedChannel ): boolean {
-		if ( channel instanceof TextChannel || channel instanceof NewsChannel ) {
-			return channel.topic != null && channel.topic.includes( '~limited-info' );
-		}
-		return false;
-	}
-
 	// Indicates in the channel's description that searches done by /search will not be ephemeral.
 	// Tag: ~public-search
 	public static publicSearch( channel: TextBasedChannel ): boolean {

@@ -1,10 +1,7 @@
-import log4js from 'log4js';
 import MojiraBot from '../core/MojiraBot.js';
-import { TextChannel, Message, Guild, GuildMember, MessageReaction, User, Snowflake, PartialMessage, TextBasedChannel, MessageReplyOptions, PartialMessageReaction, PartialUser } from 'discord.js';
+import { TextChannel, Message, Guild, GuildMember, MessageReaction, User, Snowflake, PartialMessage, TextBasedChannel, PartialMessageReaction, PartialUser } from 'discord.js';
 
 export default class DiscordUtil {
-	private static logger = log4js.getLogger( 'DiscordUtil' );
-
 	public static async getChannel( channelId: Snowflake ): Promise<TextBasedChannel | undefined> {
 		const channel = await MojiraBot.client.channels.fetch( channelId );
 		return channel?.isTextBased() ? channel : undefined;
@@ -50,27 +47,5 @@ export default class DiscordUtil {
 				}
 			}, timeout );
 		} );
-	}
-
-	public static async sendMentionMessage( origin: Message, content: MessageReplyOptions, copyReply: boolean ): Promise<void> {
-		try {
-			if ( copyReply && origin.reference?.messageId ) {
-				const replyTo = await origin.fetchReference();
-				if ( replyTo === undefined ) return;
-
-				if ( origin.mentions.users.first()?.id == replyTo.author.id ) {
-					await replyTo.reply( { ...content, allowedMentions: { repliedUser: true } } );
-				} else {
-					await replyTo.reply( { ...content, allowedMentions: { repliedUser: false } } );
-				}
-			} else {
-				const channel = await origin.channel.fetch();
-				if ( channel.isSendable() ) {
-					await channel.send( content );
-				}
-			}
-		} catch ( e ) {
-			this.logger.error( e );
-		}
 	}
 }

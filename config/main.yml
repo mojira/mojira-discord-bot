@@ -63,32 +63,47 @@ roleGroups:
 
 filterFeeds:
     #java-triage
-  - jql: project = MC AND status changed BY 712020:d5700659-5369-4732-bae2-b41f1168d768 AFTER {{lastRun}}
+  - jql: project = MC AND status changed BY 712020:d5700659-5369-4732-bae2-b41f1168d768 AFTER {{lastRun}} ORDER BY updated ASC
     channel: '1275197626719141888' # new channel #java-triage
     publish: true
     interval: 300000
-    title: '{{num}} tickets have just been triaged.'
-    titleSingle: This ticket has just been triaged.
+    title: '{{num}} issues have been triaged'
+    titleSingle: 1 issue has been triaged
+    details:
+      status: priority
+    titleEmoji: triage
+    joinWindow: 900000
+    holdSingle: true
     cached: false
 
     #java-fixes
-  - jql: project = MC AND resolved > {{lastRun}} AND resolution = Fixed AND fixVersion in unreleasedVersions()
+  - jql: project = MC AND resolved > {{lastRun}} AND resolution = Fixed AND fixVersion in unreleasedVersions() ORDER BY resolved ASC
     channel: '666349583227682819'
     publish: true
     interval: 30000
     filterFeedEmoji: '🎉'
-    title: '{{num}} tickets have just been resolved as Fixed!'
-    titleSingle: This ticket has just been resolved as Fixed!
+    title: '{{num}} issues have been fixed'
+    titleSingle: 1 issue has been fixed
+    titleEmoji: fixes
+    details:
+      created: true
+      votes: 2
+    joinWindow: 21600000
     cached: false
 
     # bedrock-fixes
-  - jql: project IN (MCPE, BDS) AND (resolution CHANGED TO Fixed AFTER {{lastRun}} OR fixVersion CHANGED AFTER {{lastRun}}) AND fixVersion != EMPTY
+  - jql: project IN (MCPE, BDS) AND (resolution CHANGED TO Fixed AFTER {{lastRun}} OR fixVersion CHANGED AFTER {{lastRun}}) AND fixVersion != EMPTY ORDER BY resolved ASC
     channel: '974302728719314974'
     publish: true
     interval: 30000
     filterFeedEmoji: '🎉'
-    title: '{{num}} tickets have just been marked as fixed!'
-    titleSingle: This ticket has just been marked as fixed!
+    title: '{{num}} issues have been fixed'
+    titleSingle: 1 issue has been fixed
+    titleEmoji: fixes
+    details:
+      created: true
+      votes: 2
+    joinWindow: 21600000
     cached: false
 
 versionFeeds:
@@ -147,5 +162,4 @@ versionFeeds:
 releaseFeed:
   channel: '647816988353363978'
   interval: 180
-  emoji: '<:villager:1575651056891727873>'
   publish: true

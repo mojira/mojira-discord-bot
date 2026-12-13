@@ -1,6 +1,6 @@
-import { MentionRegistry } from '../mentions/MentionRegistry.js';
+import { IssueUtil } from '../../util/IssueUtil.js';
 import { FilterFeedConfig } from '../../core/BotConfig.js';
-import { Message, SendableChannels } from 'discord.js';
+import { MessageFlags, SendableChannels } from 'discord.js';
 import log4js from 'log4js';
 import Task from '../../core/tasks/Task.js';
 import { NewsUtil } from '../../util/NewsUtil.js';
@@ -10,12 +10,11 @@ export default class CachedFilterFeedTask extends Task {
 	private static logger = log4js.getLogger( 'CachedFilterFeedTask' );
 	private static lastRunRegex = /\{\{lastRun}}/g;
 
+	private feedConfig: FilterFeedConfig;
 	private channel: SendableChannels;
 	private jql: string;
 	private jqlRemoved?: string;
 	private filterFeedEmoji: string;
-	private title: string;
-	private titleSingle: string;
 	private publish: boolean;
 
 	private knownTickets = new Set<string>();
@@ -25,12 +24,11 @@ export default class CachedFilterFeedTask extends Task {
 	constructor( feedConfig: FilterFeedConfig, channel: SendableChannels ) {
 		super();
 
+		this.feedConfig = feedConfig;
 		this.channel = channel;
 		this.jql = feedConfig.jql;
 		this.jqlRemoved = feedConfig.jqlRemoved;
 		this.filterFeedEmoji = feedConfig.filterFeedEmoji;
-		this.title = feedConfig.title;
-		this.titleSingle = feedConfig.titleSingle || feedConfig.title.replace( /\{\{num}}/g, '1' );
 		this.publish = feedConfig.publish ?? false;
 	}
 
@@ -99,21 +97,10 @@ export default class CachedFilterFeedTask extends Task {
 
 		if ( unknownTickets.length > 0 ) {
 			try {
-				const embed = await MentionRegistry.getMention( unknownTickets, this.channel ).getEmbed();
-
-				let message = '';
-
-				let filterFeedMessage: Message;
-
-				if ( unknownTickets.length > 1 ) {
-					embed.setTitle(
-						this.title.replace( /\{\{num}}/g, unknownTickets.length.toString() )
-					);
-					filterFeedMessage = await this.channel.send( { embeds: [embed] } );
-				} else {
-					message = this.titleSingle;
-					filterFeedMessage = await this.channel.send( { content: message, embeds: [embed] } );
-				}
+				const filterFeedMessage = await this.channel.send( {
+					flags: MessageFlags.IsComponentsV2,
+					components: [await IssueUtil.getFeedPreview( unknownTickets, this.feedConfig )],
+				} );
 
 				if ( this.publish ) {
 					NewsUtil.publishMessage( filterFeedMessage ).catch( err => {

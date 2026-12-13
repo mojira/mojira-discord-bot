@@ -2,7 +2,7 @@ import { APIEmbedField, Collection, Message, MessageReaction, PartialMessage, Sn
 import log4js from 'log4js';
 import BotConfig from '../../core/BotConfig.js';
 import DiscordUtil from '../../util/DiscordUtil.js';
-import MentionCommand from '../mentions/MentionCommand.js';
+import { IssueUtil } from '../../util/IssueUtil.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import { JiraError } from 'jira.js';
 
@@ -109,7 +109,7 @@ export class RequestsUtil {
 	 * @returns A NEW regex object every time. You have to store it as a variable if you use `exec` on it, otherwise you will encounter infinite loops.
 	 */
 	public static getTicketRequestRegex(): RegExp {
-		return new RegExp( `<?(?:https?://(?:report\\.)?bugs\\.mojang\\.com/(?:browse(?:/\\w+/issues)?|projects/\\w+/issues|servicedesk/customer/portal/\\d+)/|\\b)${ MentionCommand.ticketPattern }>?`, 'g' );
+		return new RegExp( `<?(?:https?://(?:report\\.)?bugs\\.mojang\\.com/(?:browse(?:/\\w+/issues)?|projects/\\w+/issues|servicedesk/customer/portal/\\d+)/|\\b)${ IssueUtil.pattern }>?`, 'g' );
 	}
 
 	public static async checkTicketValidity( tickets: string[] ): Promise<boolean> {
@@ -141,7 +141,7 @@ export class RequestsUtil {
 		const tickets: string[] = [];
 		for ( const match of content.matchAll( regex ) ) {
 			if ( match.groups === undefined ) continue;
-			tickets.push( match.groups['ticketid'] );
+			tickets.push( match.groups['issueid'] );
 		}
 
 		return tickets;
@@ -158,6 +158,6 @@ export class RequestsUtil {
 
 		// Escape all of the following characters with a backslash: [, ], \
 		return content.replace( /([[\]\\])/gm, '\\$1' )
-			.replace( regex, '[$<ticketid>$<anchor>](https://mojira.atlassian.net/browse/$<ticketid>$<query>$<anchor>)' );
+			.replace( regex, '[$<issueid>$<anchor>](https://mojira.atlassian.net/browse/$<issueid>$<query>$<anchor>)' );
 	}
 }

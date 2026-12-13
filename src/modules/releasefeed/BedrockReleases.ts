@@ -1,6 +1,7 @@
 import { ReleaseFeedConfig } from '../../core/BotConfig.js';
 import { Post, Release } from './Release.js';
 import { ReleaseFeedUtil } from './ReleaseFeedUtil.js';
+import { AppEmojiUtil } from '../../util/AppEmojiUtil.js';
 
 interface FeedbackArticle {
 	id: number;
@@ -36,7 +37,7 @@ export class BedrockReleases {
 	 */
 	private createPost( article: FeedbackArticle, articles: FeedbackArticle[] ): Post | undefined {
 		const base = {
-			author: `${ this.config.emoji } Written By Bedrock Team`,
+			author: `${ AppEmojiUtil.get( 'villager' ) } Written By Bedrock Team`,
 			intro: ReleaseFeedUtil.getIntro( article.body, '<h2' ),
 			changelog: `https://feedback.minecraft.net/hc/en-us/articles/${ article.id }`,
 		};
