@@ -2,6 +2,7 @@ import { ApplicationEmoji, BaseMessageOptions, Client, ComponentType, ContainerB
 import log4js from 'log4js';
 import BotConfig from '../../core/BotConfig.js';
 import DiscordUtil from '../../util/DiscordUtil.js';
+import { UploadedEmojiUtil } from '../../util/UploadedEmojiUtil.js';
 
 type Status = 'open' | 'closed' | 'removed';
 type Sender = 'user' | 'staff' | 'comment';
@@ -23,12 +24,6 @@ export class ModmailUtil {
 
 	// Custom emoji markup, capturing animated flag, name and ID
 	private static readonly emojiPattern = /<(a?):(\w+):(\d+)>/g;
-
-	private static readonly emojiPrefix = 'modmail_';
-	private static readonly maxEmojis = 25;
-
-	// Pending or finished uploads by original emoji ID, least recently used first
-	private static readonly emojis = new Map<Snowflake, Promise<ApplicationEmoji | undefined>>();
 
 	private static readonly queues = new Map<Snowflake, Promise<void>>();
 
@@ -314,59 +309,10 @@ export class ModmailUtil {
 
 		const emojis = new Map<Snowflake, ApplicationEmoji>();
 		await Promise.all( [ ...foreign ].map( async ( [ id, animated ] ) => {
-			const emoji = await this.getEmoji( message.client, id, animated );
+			const emoji = await UploadedEmojiUtil.getCopy( message.client, id, animated );
 			if ( emoji ) emojis.set( id, emoji );
 		} ) );
 		return emojis;
-	}
-
-	/**
-	 * Kept or new upload of custom emoji, deleting least recently used uploads beyond limit
-	 */
-	private static getEmoji( client: Client<true>, id: Snowflake, animated: boolean ): Promise<ApplicationEmoji | undefined> {
-		const emoji = this.emojis.get( id ) ?? this.uploadEmoji( client, id, animated );
-
-		// Marks upload as most recently used
-		this.emojis.delete( id );
-		this.emojis.set( id, emoji );
-
-		for ( const [ oldest, upload ] of this.emojis ) {
-			if ( this.emojis.size <= this.maxEmojis ) break;
-			this.emojis.delete( oldest );
-			void upload.then( old => old?.delete() ).catch( ( err: unknown ) => {
-				this.logger.warn( `Error while deleting uploaded emoji ${ oldest }`, err );
-			} );
-		}
-		return emoji;
-	}
-
-	/**
-	 * Uploads custom emoji as app emoji, untracking it if upload fails
-	 */
-	private static async uploadEmoji( client: Client<true>, id: Snowflake, animated: boolean ): Promise<ApplicationEmoji | undefined> {
-		try {
-			return await client.application.emojis.create( {
-				attachment: `https://cdn.discordapp.com/emojis/${ id }.${ animated ? 'gif' : 'png' }`,
-				name: `${ this.emojiPrefix }${ id }`,
-			} );
-		} catch ( err ) {
-			this.logger.warn( `Error while uploading emoji ${ id }`, err );
-			this.emojis.delete( id );
-			return undefined;
-		}
-	}
-
-	/**
-	 * Deletes all uploads, including ones left from previous run
-	 */
-	public static async clearEmojis( client: Client ): Promise<void> {
-		this.emojis.clear();
-		try {
-			const emojis = await client.application?.emojis.fetch();
-			await Promise.all( emojis?.filter( emoji => emoji.name?.startsWith( this.emojiPrefix ) ).map( emoji => emoji.delete() ) ?? [] );
-		} catch ( err ) {
-			this.logger.warn( 'Error while deleting uploaded emojis', err );
-		}
 	}
 
 	/**

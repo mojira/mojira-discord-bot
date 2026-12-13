@@ -1,12 +1,13 @@
 import {
 	ActionRowBuilder, ButtonBuilder, ButtonStyle, Component, ComponentType, ContainerBuilder, escapeMarkdown,
-	Message, PartialMessage, SeparatorBuilder, SeparatorSpacingSize, Snowflake, TextDisplayBuilder,
+	Message, PartialMessage, SeparatorBuilder, SeparatorSpacingSize, Snowflake, TextDisplayBuilder, User,
 } from 'discord.js';
 import { JiraError, Version2Models } from 'jira.js';
 import BotConfig, { FilterFeedConfig } from '../core/BotConfig.js';
 import MojiraBot from '../core/MojiraBot.js';
 import { AppEmojiUtil } from './AppEmojiUtil.js';
 import { MarkdownUtil } from './MarkdownUtil.js';
+import { UploadedEmojiUtil } from './UploadedEmojiUtil.js';
 
 type Issue = Version2Models.Issue & { fields: { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
 
@@ -61,12 +62,13 @@ export class IssueUtil {
 		return new RegExp( `https?://bugs\\.mojang\\.com/(?:browse|projects/\\w+/issues)/${ this.pattern }`, 'g' );
 	}
 
-	/** Container previewing issue's summary, description start and details */
-	public static async getPreview( id: string, invoker?: Snowflake ): Promise<ContainerBuilder> {
+	/** Container previewing issue's summary, description start and details, headed by shown invoker's avatar if given */
+	public static async getPreview( id: string, invoker?: Snowflake, shownInvoker?: User ): Promise<ContainerBuilder> {
 		const { key, fields } = await this.getIssue( id );
+		const avatar = shownInvoker && await UploadedEmojiUtil.getAvatar( shownInvoker );
 		const description = this.getDescription( fields.description ?? '', fields.summary );
 
-		const title = `### [${ key }](https://bugs.mojang.com/browse/${ key })  ${ this.getPlainText( fields.summary ) }`;
+		const title = `### ${ avatar ? `${ avatar } ` : '' }[${ key }](https://bugs.mojang.com/browse/${ key })  ${ this.getPlainText( fields.summary ) }`;
 
 		const preview = new ContainerBuilder()
 			.addTextDisplayComponents( text => text.setContent( description ? `${ title }\n${ description }` : title ) )
@@ -77,8 +79,8 @@ export class IssueUtil {
 		return this.encodeInvoker( preview, invoker );
 	}
 
-	/** Compact preview listing first issues in given order with details and summary, linking search for all if more */
-	public static async getCompactPreview( ids: string[], invoker?: Snowflake, shown = this.listedIssues, details = this.compactDetails ): Promise<ContainerBuilder> {
+	/** Compact preview listing first issues in given order with details and summary, linking search for all if more, naming shown invoker below if given */
+	public static async getCompactPreview( ids: string[], invoker?: Snowflake, shown = this.listedIssues, details = this.compactDetails, shownInvoker?: User ): Promise<ContainerBuilder> {
 		const searchUrl = ( keys: string[] ): string => MarkdownUtil.searchUrl( `key in(${ keys.join( ',' ) })` );
 		const fitting = ids.filter( ( _id, index ) => searchUrl( ids.slice( 0, index + 1 ) ).length <= 512 );
 		const names = fitting.map( id => `**${ id }**` );
@@ -101,10 +103,16 @@ export class IssueUtil {
 		issues = issues.sort( ( a, b ) => position( a.key ) - position( b.key ) ).slice( 0, shown );
 
 		// Single preview if others weren't found and invoker given, as one text display has too few component IDs for invoker ID
-		if ( issues.length === 1 && invoker ) return this.getPreview( issues[0].key, invoker );
+		if ( issues.length === 1 && invoker ) return this.getPreview( issues[0].key, invoker, shownInvoker );
 
 		const preview = this.addIssues( new ContainerBuilder(), issues, details );
-		if ( fitting.length > shown ) {
+		const more = fitting.length > shown;
+		if ( shownInvoker ) {
+			const avatar = await UploadedEmojiUtil.getAvatar( shownInvoker );
+			const parts = [ `${ avatar ? `${ avatar } ` : '' }Mentioned by **${ escapeMarkdown( shownInvoker.username ) }**` ];
+			if ( more ) parts.push( `${ AppEmojiUtil.get( 'search' ) } [View all ${ fitting.length } issues](${ searchUrl( fitting ) })` );
+			this.addSeparator( preview, false ).addTextDisplayComponents( text => text.setContent( `-# ${ parts.map( part => part.replace( / /g, ' ' ) ).join( '   ' ) }` ) );
+		} else if ( more ) {
 			this.addLink( this.addSeparator( preview, false ), `View all ${ fitting.length } issues`, searchUrl( fitting ) );
 		}
 		return this.encodeInvoker( preview, invoker );
