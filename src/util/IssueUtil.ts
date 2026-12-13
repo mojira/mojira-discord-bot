@@ -263,7 +263,7 @@ export class IssueUtil {
 
 	/** Description as plain text without first heading and repeated summary, lines joined by two spaces and cut to fit preview */
 	private static getDescription( description: string, summary: string ): string {
-		let text = MarkdownUtil.jira2md( description.replace( /^\s*[\r\n]/gm, '\n' ) )
+		const text = MarkdownUtil.jira2md( description.replace( /^\s*[\r\n]/gm, '\n' ) )
 			// First heading
 			.replace( /^#.*$/m, '' )
 			// Empty lines
@@ -272,12 +272,13 @@ export class IssueUtil {
 			.replace( /^#+\s*(.*)$/gm, '$1' )
 			.trim();
 
-		const repeated = summary.trim().replace( /[.!?:]+$/, '' );
-		if ( text.toLowerCase().startsWith( repeated.toLowerCase() ) ) {
-			text = text.slice( repeated.length ).replace( /^[\s.!?:,;-]+/, '' );
+		const lines = this.numberLists( text.split( '\n' ) ).map( line => this.getPlainText( line ) );
+		const repeated = this.getPlainText( summary.trim() ).replace( /[.!?:]+$/, '' );
+		if ( lines[0].toLowerCase().startsWith( repeated.toLowerCase() ) ) {
+			lines[0] = lines[0].slice( repeated.length ).replace( /^[\s.!?:,;-]+/, '' );
 		}
 
-		return this.clamp( this.numberLists( text.split( '\n' ) ).map( line => this.getPlainText( line ) ) );
+		return this.clamp( lines );
 	}
 
 	/** Lines with numbered list items counted up per level */
