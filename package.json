@@ -19,7 +19,8 @@
     "jira.js": "^5.4.0",
     "jpeg-js": "^0.4.4",
     "js-yaml": "^5.2.2",
-    "log4js": "^6.9.1"
+    "log4js": "^6.9.1",
+    "pngjs": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.5",
@@ -27,6 +28,7 @@
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.0.0",
+    "@types/pngjs": "^6.0.5",
     "@typescript-eslint/eslint-plugin": "^8.63.0",
     "@typescript-eslint/parser": "^8.63.0",
     "eslint": "^10.6.0",

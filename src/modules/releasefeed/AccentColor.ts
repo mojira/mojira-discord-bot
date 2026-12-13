@@ -1,4 +1,5 @@
 import jpeg from 'jpeg-js';
+import { PNG } from 'pngjs';
 
 export class AccentColor {
 	private static readonly clusters = 5;
@@ -12,13 +13,14 @@ export class AccentColor {
 	private static readonly minColorShare = 0.2;
 
 	/**
-	 * Accent from centre of largest group of similar pixels in JPEG image, found by k-means clustering
+	 * Accent from centre of largest group of similar pixels in JPEG or PNG image, found by k-means clustering
 	 */
 	public static fromImage( image: Buffer ): number | undefined {
-		if ( image[0] !== 0xFF || image[1] !== 0xD8 ) return undefined;
+		const isJpeg = image[0] === 0xFF && image[1] === 0xD8;
+		if ( !isJpeg && image.readUInt32BE( 0 ) !== 0x89504E47 ) return undefined;
 
-		const { data } = jpeg.decode( image, { useTArray: true, formatAsRGBA: false } );
-		const step = Math.max( 1, Math.floor( data.length / 3 / this.samples ) ) * 3;
+		const { data } = isJpeg ? jpeg.decode( image, { useTArray: true } ) : PNG.sync.read( image );
+		const step = Math.max( 1, Math.floor( data.length / 4 / this.samples ) ) * 4;
 		const pixels: number[][] = [];
 		for ( let index = 0; index < data.length; index += step ) {
 			pixels.push( [ data[index], data[index + 1], data[index + 2] ] );
