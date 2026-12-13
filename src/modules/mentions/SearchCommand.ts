@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, ContainerBuilder, MessageFlags, MessageFlagsBitField, SharedSlashCommand, SlashCommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, ContainerBuilder, MessageFlags, SharedSlashCommand, SlashCommandBuilder } from 'discord.js';
 import SlashCommand from '../../core/commands/commandHandlers/SlashCommand.js';
 import BotConfig from '../../core/BotConfig.js';
 import { ChannelConfigUtil } from '../../util/ChannelConfigUtil.js';
@@ -22,7 +22,7 @@ export default class SearchCommand extends SlashCommand {
 		if ( plainArgs == null ) return false;
 
 		const isPublic = interaction.channel !== null && ChannelConfigUtil.publicSearch( interaction.channel );
-		await interaction.deferReply( isPublic ? {} : { flags: [MessageFlagsBitField.Flags.Ephemeral] } );
+		await interaction.deferReply( isPublic ? {} : { flags: [MessageFlags.Ephemeral] } );
 
 		try {
 			const searchFilter = `(description ~ "${ plainArgs }" OR summary ~ "${ plainArgs }") AND project in (${ BotConfig.projects.join( ', ' ) })`;
