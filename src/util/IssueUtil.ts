@@ -9,7 +9,7 @@ import { AppEmojiUtil } from './AppEmojiUtil.js';
 import { MarkdownUtil } from './MarkdownUtil.js';
 import { UploadedEmojiUtil } from './UploadedEmojiUtil.js';
 
-type Issue = Version2Models.Issue & { fields: { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
+type Issue = Omit<Version2Models.Issue, 'fields'> & { fields: Partial<Version2Models.Fields> & { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
 
 // Details shown next to issue ID in this order, status or priority where set, comments and votes from given count
 export interface IssueDetails {
@@ -66,9 +66,9 @@ export class IssueUtil {
 	public static async getPreview( id: string, invoker?: Snowflake, shownInvoker?: User ): Promise<ContainerBuilder> {
 		const { key, fields } = await this.getIssue( id );
 		const avatar = shownInvoker && await UploadedEmojiUtil.getAvatar( shownInvoker );
-		const description = this.getDescription( fields.description ?? '', fields.summary );
+		const description = this.getDescription( fields.description ?? '', fields.summary ?? '' );
 
-		const title = `### ${ avatar ? `${ avatar } ` : '' }[${ key }](https://bugs.mojang.com/browse/${ key })  ${ this.getPlainText( fields.summary ) }`;
+		const title = `### ${ avatar ? `${ avatar } ` : '' }[${ key }](https://bugs.mojang.com/browse/${ key })  ${ this.getPlainText( fields.summary ?? '' ) }`;
 
 		const preview = new ContainerBuilder()
 			.addTextDisplayComponents( text => text.setContent( description ? `${ title }\n${ description }` : title ) )
@@ -168,7 +168,7 @@ export class IssueUtil {
 		issues.forEach( ( { key, fields }, index ) => {
 			const title = [ `[**${ key }**](https://bugs.mojang.com/browse/${ key })`, this.getDetails( fields, details ) ].filter( Boolean ).join( '   ' );
 			if ( index ) this.addSeparator( preview, false );
-			preview.addTextDisplayComponents( text => text.setContent( `${ title }\n${ this.getPlainText( fields.summary ) }` ) );
+			preview.addTextDisplayComponents( text => text.setContent( `${ title }\n${ this.getPlainText( fields.summary ?? '' ) }` ) );
 		} );
 		return preview;
 	}
@@ -243,19 +243,19 @@ export class IssueUtil {
 			shown.push( `${ AppEmojiUtil.get( `priority${ customfield_10049.value.replace( / /g, '' ) }` ) } **${ escapeMarkdown( customfield_10049.value ) }**` );
 		} else if ( details.status ) {
 			// Latest fix version, as version IDs grow with creation
-			const [ fixVersion ] = [ ...fixVersions ].sort( ( a, b ) => Number( b.id ) - Number( a.id ) );
+			const [ fixVersion ] = [ ...fixVersions ?? [] ].sort( ( a, b ) => Number( b.id ) - Number( a.id ) );
 			const fixedIn = resolution?.name === 'Fixed' && fixVersion ? ` in ${ fixVersion.name }` : '';
 			const status = resolution ? `${ resolution.name }${ fixedIn }` : customfield_10054?.value ?? 'Unresolved';
 			shown.push( `${ AppEmojiUtil.get( resolution ? 'resolved' : 'unresolved' ) } **${ escapeMarkdown( status ) }**` );
 		}
-		if ( details.created ) shown.push( `${ AppEmojiUtil.get( 'created' ) } ${ MarkdownUtil.timestamp( new Date( created ), 'R' ) }` );
+		if ( details.created && created ) shown.push( `${ AppEmojiUtil.get( 'created' ) } ${ MarkdownUtil.timestamp( new Date( created ), 'R' ) }` );
 		if ( details.reporter && reporter?.displayName ) {
 			shown.push( `${ AppEmojiUtil.get( 'reporter' ) } **${ escapeMarkdown( reporter.displayName ) }**` );
 		}
-		if ( details.comments !== undefined && ( comment?.total ?? 0 ) >= details.comments ) {
+		if ( details.comments !== undefined && comment && comment.total >= details.comments ) {
 			shown.push( `${ AppEmojiUtil.get( 'comments' ) } **${ comment.total }**` );
 		}
-		if ( details.votes !== undefined && ( votes?.votes ?? 0 ) >= details.votes ) shown.push( `${ AppEmojiUtil.get( 'votes' ) } **${ votes.votes }**` );
+		if ( details.votes !== undefined && votes?.votes !== undefined && votes.votes >= details.votes ) shown.push( `${ AppEmojiUtil.get( 'votes' ) } **${ votes.votes }**` );
 
 		// Non-breaking spaces keep each detail on one line
 		return shown.map( detail => detail.replace( / /g, ' ' ) ).join( '   ' );
