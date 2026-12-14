@@ -23,8 +23,8 @@ export default class FilterFeedTask extends Task {
 	private heldTickets: string[] = [];
 	private heldSince = 0;
 
-	// Last post with its issues, and when its newest issue was added
-	private lastPost?: { message: Message, tickets: string[], updated: number };
+	// Last post with its issues, when its newest issue was added, and whether it's published
+	private lastPost?: { message: Message, tickets: string[], updated: number, published: boolean };
 
 	private lastRun: number = 0;
 
@@ -42,9 +42,34 @@ export default class FilterFeedTask extends Task {
 
 	protected async init(): Promise<void> {
 		this.lastRun = new Date().valueOf();
+		if ( !this.publish ) return;
+
+		// Publish own unpublished previews among last 10 messages
+		try {
+			const messages = await this.channel.messages.fetch( { limit: 10 } );
+			for ( const message of messages.values() ) {
+				if ( message.author.id === message.client.user.id && message.flags.has( MessageFlags.IsComponentsV2 ) && !message.flags.has( MessageFlags.Crossposted ) ) {
+					await NewsUtil.publishMessage( message );
+				}
+			}
+		} catch ( error ) {
+			FilterFeedTask.logger.error( `[${ this.id }] Could not publish previews left unpublished`, error );
+		}
+	}
+
+	/** Publishes last post once it's replaced, full or past its join window */
+	private async publishLastPost( replaced = false ): Promise<void> {
+		const { lastPost } = this;
+		if ( !this.publish || !lastPost || lastPost.published ) return;
+		if ( !replaced && lastPost.tickets.length < IssueUtil.listedIssues && new Date().valueOf() - lastPost.updated < this.joinWindow ) return;
+
+		lastPost.published = true;
+		await NewsUtil.publishMessage( lastPost.message );
 	}
 
 	protected async run(): Promise<void> {
+		await this.publishLastPost();
+
 		let unknownTickets: string[];
 
 		try {
@@ -76,7 +101,7 @@ export default class FilterFeedTask extends Task {
 			const joined = [...lastPost.tickets, ...joining];
 			try {
 				await lastPost.message.edit( { components: [await IssueUtil.getFeedPreview( joined, this.feedConfig )] } );
-				this.lastPost = { message: lastPost.message, tickets: joined, updated: now };
+				this.lastPost = { message: lastPost.message, tickets: joined, updated: now, published: false };
 			} catch ( error ) {
 				// Failed edit drops last post, so joining issues go into new preview
 				FilterFeedTask.logger.error( `[${ this.id }] Could not edit last feed message`, error );
@@ -96,17 +121,13 @@ export default class FilterFeedTask extends Task {
 
 		try {
 			if ( unknownTickets.length ) {
+				// Last post published before new one replaces it
+				await this.publishLastPost( true );
 				const filterFeedMessage = await this.channel.send( {
 					flags: MessageFlags.IsComponentsV2,
 					components: [await IssueUtil.getFeedPreview( unknownTickets, this.feedConfig )],
 				} );
-				this.lastPost = { message: filterFeedMessage, tickets: unknownTickets, updated: now };
-
-				if ( this.publish ) {
-					NewsUtil.publishMessage( filterFeedMessage ).catch( err => {
-						FilterFeedTask.logger.error( `[${ this.id }] Error when publishing message`, err );
-					} );
-				}
+				this.lastPost = { message: filterFeedMessage, tickets: unknownTickets, updated: now, published: false };
 
 				if ( this.filterFeedEmoji !== undefined ) {
 					await filterFeedMessage.react( this.filterFeedEmoji );
@@ -116,6 +137,8 @@ export default class FilterFeedTask extends Task {
 			FilterFeedTask.logger.error( `[${ this.id }] Could not send Discord message`, error );
 			return;
 		}
+
+		await this.publishLastPost();
 
 		this.heldTickets = heldTickets;
 		this.lastRun = new Date().valueOf();

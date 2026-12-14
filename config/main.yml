@@ -88,7 +88,7 @@ filterFeeds:
     details:
       created: true
       votes: 2
-    joinWindow: 21600000
+    joinWindow: 900000
     cached: false
 
     # bedrock-fixes
@@ -103,7 +103,7 @@ filterFeeds:
     details:
       created: true
       votes: 2
-    joinWindow: 21600000
+    joinWindow: 900000
     cached: false
 
 versionFeeds:

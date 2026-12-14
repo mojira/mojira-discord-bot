@@ -220,6 +220,7 @@ filterFeeds:
     titleSingle: <string>
 
     # Whether the bot should automatically publish feed messages it posts, if the channel is an announcement channel.
+    # Previews are published once they're full or the join window passed.
     # Optional; false by default.
     publish: <boolean>
 
