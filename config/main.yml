@@ -87,6 +87,7 @@ filterFeeds:
     titleEmoji: fixes
     details:
       created: true
+      hotfix: true
       votes: 2
     joinWindow: 900000
     cached: false
