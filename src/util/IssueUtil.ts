@@ -272,8 +272,12 @@ export class IssueUtil {
 		}
 		if ( details.votes !== undefined && votes?.votes !== undefined && votes.votes >= details.votes ) shown.push( `${ AppEmojiUtil.get( 'votes' ) } **${ votes.votes }**` );
 
-		// Non-breaking spaces keep each detail on one line
-		return shown.map( detail => detail.replace( / /g, ' ' ) ).join( '   ' );
+		return this.joinDetails( shown );
+	}
+
+	/** Details joined into one line, non-breaking spaces keeping each detail together */
+	public static joinDetails( details: string[] ): string {
+		return details.map( detail => detail.replace( / /g, ' ' ) ).join( '   ' );
 	}
 
 	/** Latest of fix versions, version IDs growing with creation */
