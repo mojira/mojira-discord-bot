@@ -232,12 +232,15 @@ export default class VersionFeedTask extends Task {
 		if ( projectKey ) shown.push( `${ AppEmojiUtil.get( 'project' ) } **${ projectKey }**` );
 
 		try {
-			const { issuesFixedCount, issuesAffectedCount } = await MojiraBot.jira.projectVersions.getVersionRelatedIssues( { id: version.id } );
-			const issues = ( count: number ): string => `${ count } issue${ count === 1 ? '' : 's' }`;
-			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixed ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })` );
-			if ( issuesAffectedCount ) shown.push( `${ AppEmojiUtil.get( 'unresolved' ) } [Affected ${ issues( issuesAffectedCount ) }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })` );
+			// Excludes private issues from counts, matching public searches
+			const publicCount = async ( jql: string ): Promise<number> => ( await MojiraBot.jira.issueSearch.countIssues( { jql: `${ jql } AND level IS EMPTY` } ) ).count ?? 0;
+			const [ issuesFixedCount, issuesAffectedCount ] = await Promise.all( [ publicCount( `fixVersion = ${ version.id }` ), publicCount( `affectedVersion = ${ version.id }` ) ] );
+			// Compact counts when both fixed and affected values exist
+			const issues = ( count: number ): string => issuesFixedCount && issuesAffectedCount ? `${ count }` : `${ count } issue${ count === 1 ? '' : 's' }`;
+			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixes ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })` );
+			if ( issuesAffectedCount ) shown.push( `${ AppEmojiUtil.get( 'unresolved' ) } [Affects ${ issues( issuesAffectedCount ) }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })` );
 		} catch ( error ) {
-			VersionFeedTask.logger.error( `[${ this.id }] Error getting versionRelatedIssues: ${ LoggerUtil.shortenJiraError( error ) }` );
+			VersionFeedTask.logger.error( `[${ this.id }] Error counting version's issues: ${ LoggerUtil.shortenJiraError( error ) }` );
 		}
 
 		return IssueUtil.joinDetails( shown );
