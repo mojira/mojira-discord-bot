@@ -1,15 +1,15 @@
 import {
 	ActionRowBuilder, ButtonBuilder, ButtonStyle, Component, ComponentType, ContainerBuilder, escapeMarkdown,
-	Message, PartialMessage, SeparatorBuilder, SeparatorSpacingSize, Snowflake, TextDisplayBuilder, User,
+	Message, PartialMessage, SeparatorBuilder, SeparatorSpacingSize, Snowflake, TextDisplayBuilder, time, User,
 } from 'discord.js';
-import { JiraError, Version2Models } from 'jira.js';
+import { JiraError, Version3Models } from 'jira.js';
 import BotConfig, { FilterFeedConfig } from '../core/BotConfig.js';
 import MojiraBot from '../core/MojiraBot.js';
 import { AppEmojiUtil } from './AppEmojiUtil.js';
-import { MarkdownUtil } from './MarkdownUtil.js';
 import { UploadedEmojiUtil } from './UploadedEmojiUtil.js';
 
-type Issue = Omit<Version2Models.Issue, 'fields'> & { fields: Partial<Version2Models.Fields> & { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
+type DocumentNode = Omit<Version3Models.Document, 'version'>;
+type Issue = Omit<Version3Models.Issue, 'fields'> & { fields: Partial<Version3Models.Fields> & { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
 
 // Details shown next to issue ID in this order, status or priority where set, comments and votes from given count
 export interface IssueDetails {
@@ -35,6 +35,12 @@ export class IssueUtil {
 	// Rendered lines and characters per line description is cut to
 	private static readonly descriptionLines = 3;
 	private static readonly descriptionLineWidth = 88;
+
+	// Escapes of markdown only applying at line start, all others off
+	private static readonly lineStartEscapes = {
+		codeBlock: false, inlineCode: false, bold: false, italic: false, underline: false, strikethrough: false, spoiler: false,
+		codeBlockContent: false, inlineCodeContent: false, escape: false, heading: true, bulletedList: true, numberedList: true,
+	};
 
 	// Issues shown in compact preview, with details shown per issue in compact and search previews by default
 	public static readonly listedIssues = 10;
@@ -68,7 +74,7 @@ export class IssueUtil {
 	public static async getPreview( id: string, invoker?: Snowflake, shownInvoker?: User ): Promise<ContainerBuilder> {
 		const { key, fields } = await this.getIssue( id );
 		const avatar = shownInvoker && await UploadedEmojiUtil.getAvatar( shownInvoker );
-		const description = this.getDescription( fields.description ?? '', fields.summary ?? '' );
+		const description = this.getDescription( fields.description, fields.summary ?? '' );
 
 		const title = `### ${ avatar ? `${ avatar } ` : '' }[${ key }](https://bugs.mojang.com/browse/${ key })  ${ this.getPlainText( fields.summary ?? '' ) }`;
 
@@ -83,7 +89,7 @@ export class IssueUtil {
 
 	/** Compact preview listing first issues in given order with details and summary, linking search for all if more, naming shown invoker below if given */
 	public static async getCompactPreview( ids: string[], invoker?: Snowflake, shown = this.listedIssues, details = this.compactDetails, shownInvoker?: User ): Promise<ContainerBuilder> {
-		const searchUrl = ( keys: string[] ): string => MarkdownUtil.searchUrl( `key in(${ keys.join( ',' ) })` );
+		const searchUrl = ( keys: string[] ): string => this.searchUrl( `key in(${ keys.join( ',' ) })` );
 		const fitting = ids.filter( ( _id, index ) => searchUrl( ids.slice( 0, index + 1 ) ).length <= 512 );
 		const names = fitting.map( id => `**${ id }**` );
 		const listed = names.length > 1 ? `${ names.slice( 0, -1 ).join( ', ' ) } and ${ names.at( -1 ) }` : names[0];
@@ -134,7 +140,7 @@ export class IssueUtil {
 		const total = Math.max( count, issues.length );
 		const preview = this.addHeader( this.addIssues( new ContainerBuilder(), issues, this.compactDetails ), `Results for "${ escapeMarkdown( query ) }"`, 'search' );
 
-		const url = MarkdownUtil.searchUrl( jql );
+		const url = this.searchUrl( jql );
 		if ( total > issues.length && url.length <= 512 ) this.addLink( this.addSeparator( preview, true ), `View all ${ total } issues`, url );
 		return this.encodeInvoker( preview, invoker );
 	}
@@ -145,6 +151,13 @@ export class IssueUtil {
 			? feed.title.replace( /\{\{num\}\}/g, ids.length.toString() )
 			: feed.titleSingle || feed.title.replace( /\{\{num\}\}/g, '1' );
 		return this.addHeader( await this.getCompactPreview( ids, undefined, undefined, feed.details ), title, feed.titleEmoji );
+	}
+
+	/** Builds Jira search link by passing JQL through label parameter */
+	public static searchUrl( jql: string ): string {
+		// Quotes stay encoded, as raw ones are dropped from link button URLs
+		const value = encodeURIComponent( `"|${ jql }|key="` ).replace( /%2C|%3D|%7C/g, decodeURIComponent ).replace( /%20/g, '+' );
+		return `https://bugs.mojang.com/browse/MC?label=${ value }`;
 	}
 
 	/** Container with heading of text, after emoji if given, above divider inserted before its components */
@@ -249,7 +262,7 @@ export class IssueUtil {
 			const status = resolution ? `${ resolution.name }${ fixedIn }` : customfield_10054?.value ?? 'Unresolved';
 			shown.push( `${ AppEmojiUtil.get( resolution ? 'resolved' : 'unresolved' ) } **${ escapeMarkdown( status ) }**` );
 		}
-		if ( details.created && created ) shown.push( `${ AppEmojiUtil.get( 'created' ) } ${ MarkdownUtil.timestamp( new Date( created ), 'R' ) }` );
+		if ( details.created && created ) shown.push( `${ AppEmojiUtil.get( 'created' ) } ${ time( new Date( created ), 'R' ) }` );
 		if ( details.hotfix && this.getLatestFixVersion( fixVersions )?.name.includes( 'Hotfix' ) ) shown.push( `${ AppEmojiUtil.get( 'fixVersion' ) } **Hotfix**` );
 		if ( details.reporter && reporter?.displayName ) {
 			shown.push( `${ AppEmojiUtil.get( 'reporter' ) } **${ escapeMarkdown( reporter.displayName ) }**` );
@@ -269,17 +282,12 @@ export class IssueUtil {
 	}
 
 	/** Description as plain text without first heading and repeated summary, lines joined by two spaces and cut to fit preview */
-	private static getDescription( description: string, summary: string ): string {
-		const text = MarkdownUtil.jira2md( description.replace( /^\s*[\r\n]/gm, '\n' ) )
-			// First heading
-			.replace( /^#.*$/m, '' )
-			// Empty lines
-			.replace( /(^|\n)\s*(\n|$)/g, '\n' )
-			// Later headings as plain lines
-			.replace( /^#+\s*(.*)$/gm, '$1' )
-			.trim();
+	private static getDescription( description: DocumentNode | undefined, summary: string ): string {
+		const blocks = description?.content ?? [];
+		const heading = blocks.findIndex( block => block.type === 'heading' );
+		const lines = blocks.filter( ( _block, index ) => index !== heading ).flatMap( block => this.getLines( block ) ).filter( line => line.trim() );
+		if ( !lines.length ) return '';
 
-		const lines = this.numberLists( text.split( '\n' ) ).map( line => this.getPlainText( line ) );
 		const repeated = this.getPlainText( summary.trim() ).replace( /[.!?:]+$/, '' );
 		if ( lines[0].toLowerCase().startsWith( repeated.toLowerCase() ) ) {
 			lines[0] = lines[0].slice( repeated.length ).replace( /^[\s.!?:,;-]+/, '' );
@@ -288,20 +296,62 @@ export class IssueUtil {
 		return this.clamp( lines );
 	}
 
-	/** Lines with numbered list items counted up per level */
-	private static numberLists( lines: string[] ): string[] {
-		const counters: number[] = [];
-		return lines.map( line => {
-			const item = /^(\s*)1\. /.exec( line );
-			if ( !item ) {
-				counters.length = 0;
-				return line;
+	/** Lines of description block as escaped text, skipping code, tables, media, embedded cards, collapsed sections and rules */
+	private static getLines( block: DocumentNode ): string[] {
+		const children = block.content ?? [];
+		switch ( block.type ) {
+			case 'paragraph':
+			case 'heading':
+			case 'taskItem':
+			case 'decisionItem':
+				return this.getInlineText( children ).split( '\n' ).map( line => escapeMarkdown( line, this.lineStartEscapes ) );
+			case 'bulletList':
+				return children.flatMap( item => this.getItemLines( item, '\\* ' ) );
+			case 'orderedList':
+				return children.flatMap( ( item, index ) => this.getItemLines( item, `${ ( block.attrs?.order ?? 1 ) + index }\\. ` ) );
+			case 'blockquote':
+			case 'panel':
+			case 'taskList':
+			case 'decisionList':
+			case 'layoutSection':
+			case 'layoutColumn':
+				return children.flatMap( child => this.getLines( child ) );
+			default:
+				return [];
+		}
+	}
+
+	/** Lines of list item, first one after given prefix */
+	private static getItemLines( item: DocumentNode, prefix: string ): string[] {
+		const [ first = '', ...rest ] = ( item.content ?? [] ).flatMap( block => this.getLines( block ) );
+		return [ prefix + first, ...rest ];
+	}
+
+	/** Inline nodes as text with Discord markdown escaped except at line start, keeping inline code, line breaks as new lines */
+	private static getInlineText( nodes: DocumentNode[] ): string {
+		return nodes.map( node => {
+			switch ( node.type ) {
+				case 'text':
+					return node.marks?.some( mark => mark.type === 'code' ) ? `\`${ node.text?.replace( /`/g, '' ) }\`` : this.escape( node.text ?? '' );
+				case 'hardBreak':
+					return '\n';
+				case 'mention':
+				case 'status':
+				case 'emoji':
+					return this.escape( node.attrs?.text ?? node.attrs?.shortName ?? '' );
+				case 'inlineCard':
+					return this.escape( node.attrs?.url ?? '' );
+				case 'date':
+					return new Date( Number( node.attrs?.timestamp ) ).toISOString().slice( 0, 10 );
+				default:
+					return '';
 			}
-			const depth = item[1].length;
-			counters.length = depth + 1;
-			counters[depth] = ( counters[depth] ?? 0 ) + 1;
-			return line.replace( '1. ', `${ counters[depth] }. ` );
-		} );
+		} ).join( '' );
+	}
+
+	/** Text with Discord markdown escaped, including masked links */
+	private static escape( text: string ): string {
+		return escapeMarkdown( text, { maskedLink: true } );
 	}
 
 	/** Text with formatting removed and remaining Discord markdown escaped, keeping inline code */

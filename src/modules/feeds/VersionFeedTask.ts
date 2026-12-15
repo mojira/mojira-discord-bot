@@ -5,7 +5,7 @@ import { NewsUtil } from '../../util/NewsUtil.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import Task from '../../core/tasks/Task.js';
 import { LoggerUtil } from '../../util/LoggerUtil.js';
-import { MarkdownUtil } from '../../util/MarkdownUtil.js';
+import { IssueUtil } from '../../util/IssueUtil.js';
 import { Version } from 'jira.js/version3/models';
 
 interface JiraVersion {
@@ -245,7 +245,7 @@ export default class VersionFeedTask extends Task {
 		if ( affectedIssues > 0 ) {
 			embed.addFields( {
 				name: 'Affected',
-				value: `[${ affectedIssues } issue${ affectedIssues > 1 ? 's' : '' }](${ MarkdownUtil.searchUrl( `versions=${ version.id }` ) })`,
+				value: `[${ affectedIssues } issue${ affectedIssues > 1 ? 's' : '' }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })`,
 				inline: true,
 			} );
 		}
@@ -253,7 +253,7 @@ export default class VersionFeedTask extends Task {
 		if ( fixedIssues > 0 ) {
 			embed.addFields( {
 				name: 'Fixed',
-				value: `[${ fixedIssues } issue${ fixedIssues > 1 ? 's' : '' }](${ MarkdownUtil.searchUrl( `fixVersion=${ version.id }` ) })`,
+				value: `[${ fixedIssues } issue${ fixedIssues > 1 ? 's' : '' }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })`,
 				inline: true,
 			} );
 		}

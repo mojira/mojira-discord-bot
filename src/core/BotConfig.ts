@@ -1,5 +1,5 @@
 import { Client, ColorResolvable, Snowflake } from 'discord.js';
-import { Version2Client as JiraClient } from 'jira.js';
+import { Version3Client as JiraClient } from 'jira.js';
 import config from 'config';
 import MojiraBot from './MojiraBot.js';
 import Sqlite3 from 'better-sqlite3';
