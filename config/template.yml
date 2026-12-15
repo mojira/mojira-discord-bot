@@ -231,6 +231,8 @@ filterFeeds:
       status: <status|priority>
       # Whether the creation time should be shown. Optional; false by default.
       created: <boolean>
+      # Whether "Hotfix" should be shown if the latest fix version is a hotfix. Optional; false by default.
+      hotfix: <boolean>
       # Whether the reporter should be shown. Optional; false by default.
       reporter: <boolean>
       # The minimum number of comments and votes for them to be shown. Optional; not shown by default.

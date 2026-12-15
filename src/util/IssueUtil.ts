@@ -15,6 +15,7 @@ type Issue = Omit<Version2Models.Issue, 'fields'> & { fields: Partial<Version2Mo
 export interface IssueDetails {
 	status?: 'status' | 'priority';
 	created?: boolean;
+	hotfix?: boolean;
 	reporter?: boolean;
 	comments?: number;
 	votes?: number;
@@ -25,6 +26,7 @@ export class IssueUtil {
 	private static readonly detailFields: Record<keyof IssueDetails, string[]> = {
 		status: [ 'resolution', 'fixVersions', 'customfield_10054', 'customfield_10049' ],
 		created: [ 'created' ],
+		hotfix: [ 'fixVersions' ],
 		reporter: [ 'reporter' ],
 		comments: [ 'comment' ],
 		votes: [ 'votes' ],
@@ -242,13 +244,13 @@ export class IssueUtil {
 		if ( details.status === 'priority' && customfield_10049 ) {
 			shown.push( `${ AppEmojiUtil.get( `priority${ customfield_10049.value.replace( / /g, '' ) }` ) } **${ escapeMarkdown( customfield_10049.value ) }**` );
 		} else if ( details.status ) {
-			// Latest fix version, as version IDs grow with creation
-			const [ fixVersion ] = [ ...fixVersions ?? [] ].sort( ( a, b ) => Number( b.id ) - Number( a.id ) );
+			const fixVersion = this.getLatestFixVersion( fixVersions );
 			const fixedIn = resolution?.name === 'Fixed' && fixVersion ? ` in ${ fixVersion.name }` : '';
 			const status = resolution ? `${ resolution.name }${ fixedIn }` : customfield_10054?.value ?? 'Unresolved';
 			shown.push( `${ AppEmojiUtil.get( resolution ? 'resolved' : 'unresolved' ) } **${ escapeMarkdown( status ) }**` );
 		}
 		if ( details.created && created ) shown.push( `${ AppEmojiUtil.get( 'created' ) } ${ MarkdownUtil.timestamp( new Date( created ), 'R' ) }` );
+		if ( details.hotfix && this.getLatestFixVersion( fixVersions )?.name.includes( 'Hotfix' ) ) shown.push( `${ AppEmojiUtil.get( 'fixVersion' ) } **Hotfix**` );
 		if ( details.reporter && reporter?.displayName ) {
 			shown.push( `${ AppEmojiUtil.get( 'reporter' ) } **${ escapeMarkdown( reporter.displayName ) }**` );
 		}
@@ -259,6 +261,11 @@ export class IssueUtil {
 
 		// Non-breaking spaces keep each detail on one line
 		return shown.map( detail => detail.replace( / /g, ' ' ) ).join( '   ' );
+	}
+
+	/** Latest of fix versions, version IDs growing with creation */
+	private static getLatestFixVersion( fixVersions: Issue['fields']['fixVersions'] ): NonNullable<Issue['fields']['fixVersions']>[number] | undefined {
+		return [ ...fixVersions ?? [] ].sort( ( a, b ) => Number( b.id ) - Number( a.id ) )[0];
 	}
 
 	/** Description as plain text without first heading and repeated summary, lines joined by two spaces and cut to fit preview */
