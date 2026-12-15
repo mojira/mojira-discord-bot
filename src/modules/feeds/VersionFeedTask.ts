@@ -1,10 +1,11 @@
-import { EmbedBuilder, SendableChannels } from 'discord.js';
+import { ContainerBuilder, MessageFlags, SendableChannels } from 'discord.js';
 import log4js from 'log4js';
 import { VersionConfig, VersionFeedConfig } from '../../core/BotConfig.js';
 import { NewsUtil } from '../../util/NewsUtil.js';
 import MojiraBot from '../../core/MojiraBot.js';
 import Task from '../../core/tasks/Task.js';
 import { LoggerUtil } from '../../util/LoggerUtil.js';
+import { AppEmojiUtil } from '../../util/AppEmojiUtil.js';
 import { IssueUtil } from '../../util/IssueUtil.js';
 import { Version } from 'jira.js/version3/models';
 
@@ -42,7 +43,7 @@ interface JiraVersionChange {
 	type: VersionChangeType;
 	versionId: string;
 	message: string;
-	embed?: EmbedBuilder;
+	details?: string;
 }
 
 interface JiraVersionMap {
@@ -98,8 +99,11 @@ export default class VersionFeedTask extends Task {
 
 		for ( const change of changes ) {
 			try {
-				const embeds = change.embed === undefined ? [] : [change.embed];
-				const versionFeedMessage = await this.channel.send( { content: change.message, embeds } );
+				const preview = new ContainerBuilder();
+				if ( change.type === 'released' ) preview.setAccentColor( 0x67AF62 );
+				if ( change.details ) preview.addTextDisplayComponents( text => text.setContent( `-# ${ change.details }` ) );
+				preview.addTextDisplayComponents( text => text.setContent( change.message ) );
+				const versionFeedMessage = await this.channel.send( { flags: MessageFlags.IsComponentsV2, components: [preview] } );
 
 				if ( this.publish ) {
 					await NewsUtil.publishMessage( versionFeedMessage );
@@ -175,7 +179,7 @@ export default class VersionFeedTask extends Task {
 				changes.push( {
 					type: 'renamed',
 					versionId: current.id,
-					message: `Version **${ previous.name }** has been renamed to **${ current.name }**.`,
+					message: `Renamed **${ previous.name }** to **${ current.name }**.`,
 				} );
 			}
 
@@ -212,74 +216,31 @@ export default class VersionFeedTask extends Task {
 			}
 		}
 
-		const versionEmbed = await this.getVersionEmbed( current );
+		const details = changes.length ? await this.getVersionDetails( current ) : undefined;
 		for ( const change of changes ) {
-			change.embed = versionEmbed;
+			change.details = details;
 		}
 
 		return changes;
 	}
 
-	private async getVersionEmbed( version: JiraVersion ): Promise<EmbedBuilder | undefined> {
-		const embed = new EmbedBuilder()
-			.setTitle( version.name )
-			.setColor( 'Purple' );
-
-		let versionIssueCounts: {
-			issuesAffectedCount: number;
-			issuesFixedCount: number;
-		};
-
-		try {
-			versionIssueCounts = await MojiraBot.jira.projectVersions.getVersionRelatedIssues( {
-				id: version.id,
-			} );
-		} catch ( error ) {
-			VersionFeedTask.logger.error( `[${ this.id }] Error getting versionRelatedIssues: ${ LoggerUtil.shortenJiraError( error ) }` );
-			return undefined;
-		}
-
-		const affectedIssues = versionIssueCounts.issuesAffectedCount;
-		const fixedIssues = versionIssueCounts.issuesFixedCount;
-
-		if ( affectedIssues > 0 ) {
-			embed.addFields( {
-				name: 'Affected',
-				value: `[${ affectedIssues } issue${ affectedIssues > 1 ? 's' : '' }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })`,
-				inline: true,
-			} );
-		}
-
-		if ( fixedIssues > 0 ) {
-			embed.addFields( {
-				name: 'Fixed',
-				value: `[${ fixedIssues } issue${ fixedIssues > 1 ? 's' : '' }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })`,
-				inline: true,
-			} );
-		}
-
-		if ( version.releaseDate !== undefined ) {
-			embed.addFields( {
-				name: 'Released',
-				value: version.releaseDate,
-				inline: true,
-			} );
-		}
+	/** Line of version's project and fixed and affected issue counts linking their searches */
+	private async getVersionDetails( version: JiraVersion ): Promise<string> {
+		const shown: string[] = [];
 
 		const projectKey = this.projects.find( project => project.id == version.projectId )?.name;
-		if ( projectKey ) {
-			embed.addFields( {
-				name: 'Project',
-				value: projectKey,
-				inline: true,
-			} );
+		if ( projectKey ) shown.push( `${ AppEmojiUtil.get( 'project' ) } **${ projectKey }**` );
+
+		try {
+			const { issuesFixedCount, issuesAffectedCount } = await MojiraBot.jira.projectVersions.getVersionRelatedIssues( { id: version.id } );
+			const issues = ( count: number ): string => `${ count } issue${ count === 1 ? '' : 's' }`;
+			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixed ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })` );
+			if ( issuesAffectedCount ) shown.push( `${ AppEmojiUtil.get( 'unresolved' ) } [Affected ${ issues( issuesAffectedCount ) }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })` );
+		} catch ( error ) {
+			VersionFeedTask.logger.error( `[${ this.id }] Error getting versionRelatedIssues: ${ LoggerUtil.shortenJiraError( error ) }` );
 		}
 
-		if ( !embed.data.fields?.length ) {
-			return undefined;
-		}
-
-		return embed;
+		return IssueUtil.joinDetails( shown );
 	}
 
 	public asString(): string {
