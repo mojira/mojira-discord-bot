@@ -1,6 +1,6 @@
 import { ActivityType, Client, ClientUser, Collection, FetchMessagesOptions, GatewayIntentBits, Message, Partials, Snowflake, TextChannel } from 'discord.js';
 import log4js from 'log4js';
-import { Version2Client as JiraClient } from 'jira.js';
+import { Version3Client as JiraClient } from 'jira.js';
 import BotConfig from './BotConfig.js';
 import ErrorEventHandler from './events/ErrorEventHandler.js';
 import EventRegistry from './events/EventRegistry.js';
