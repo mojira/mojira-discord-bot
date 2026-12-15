@@ -12,7 +12,7 @@ export default class MooCommand extends SlashCommand {
 
 	public async run( interaction: ChatInputCommandInteraction ): Promise<boolean> {
 		try {
-			const preview = await IssueUtil.getPreview( 'MC-772' );
+			const preview = await IssueUtil.getPreview( 'MC-772', interaction.user.id );
 			const response: InteractionCallbackResponse = await interaction.reply( {
 				components: [preview],
 				flags: MessageFlags.IsComponentsV2,
