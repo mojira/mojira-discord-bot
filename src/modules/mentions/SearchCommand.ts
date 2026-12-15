@@ -17,7 +17,7 @@ export default class SearchCommand extends SlashCommand {
 	}
 
 	public async run( interaction: ChatInputCommandInteraction ): Promise<boolean> {
-		const plainArgs = interaction.options.getString( 'query' )?.replace( /"|<|>|\(|\)/g, '' );
+		const plainArgs = interaction.options.getString( 'query' )?.replace( /"|<|>|\(|\)|\\/g, '' );
 
 		if ( plainArgs == null ) return false;
 
