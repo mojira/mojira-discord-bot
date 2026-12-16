@@ -39,10 +39,10 @@ export class SlicedlimeVideos {
 	}
 
 	/**
-	 * Latest videos of channel from RSS feed
+	 * Latest videos of channel from RSS feed, bypassing cache
 	 */
 	private static async getFeed( channel: string ): Promise<Video[]> {
-		const feed = await ReleaseFeedUtil.request( `https://www.youtube.com/feeds/videos.xml?channel_id=${ channel }` );
+		const feed = await ReleaseFeedUtil.request( `https://www.youtube.com/feeds/videos.xml?channel_id=${ channel }&t=${ Date.now() }` );
 		return [ ...feed.matchAll( /<yt:videoId>([^<]+)<\/yt:videoId>[\s\S]*?<title>([^<]*)<\/title>/g ) ]
 			.map( ( [ , id, title ] ) => ( { id, title: ReleaseFeedUtil.decode( title ) } ) );
 	}
