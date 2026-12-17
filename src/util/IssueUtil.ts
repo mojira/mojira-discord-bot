@@ -9,7 +9,7 @@ import { AppEmojiUtil } from './AppEmojiUtil.js';
 import { UploadedEmojiUtil } from './UploadedEmojiUtil.js';
 
 type DocumentNode = Omit<Version3Models.Document, 'version'>;
-type Issue = Omit<Version3Models.Issue, 'fields'> & { fields: Partial<Version3Models.Fields> & { customfield_10054?: { value: string }, customfield_10049?: { value: string } } };
+type Issue = Omit<Version3Models.Issue, 'fields'> & { fields: Partial<Version3Models.Fields> & { customfield_10054?: { value: string }, customfield_10049?: { value: string }, customfield_10070?: number | null } };
 
 // Details shown next to issue ID in this order, status or priority where set, comments and votes from given count
 export interface IssueDetails {
@@ -22,14 +22,14 @@ export interface IssueDetails {
 }
 
 export class IssueUtil {
-	// Fields each detail needs, with confirmation status in customfield_10054 and priority in customfield_10049
+	// Fields each detail needs, with confirmation status in customfield_10054, priority in customfield_10049 and vote count in customfield_10070
 	private static readonly detailFields: Record<keyof IssueDetails, string[]> = {
 		status: [ 'resolution', 'fixVersions', 'customfield_10054', 'customfield_10049' ],
 		created: [ 'created' ],
 		hotfix: [ 'fixVersions' ],
 		reporter: [ 'reporter' ],
 		comments: [ 'comment' ],
-		votes: [ 'votes' ],
+		votes: [ 'customfield_10070' ],
 	};
 
 	// Rendered lines and characters per line description is cut to
@@ -250,7 +250,7 @@ export class IssueUtil {
 
 	/** Line of given issue details, priority replacing status if wanted and set */
 	private static getDetails( fields: Issue['fields'], details: IssueDetails ): string {
-		const { resolution, fixVersions, customfield_10054, customfield_10049, created, reporter, comment, votes } = fields;
+		const { resolution, fixVersions, customfield_10054, customfield_10049, created, reporter, comment, customfield_10070 } = fields;
 		const shown: string[] = [];
 
 		// Priority emojis named after priority without spaces, like priorityVeryImportant
@@ -270,7 +270,7 @@ export class IssueUtil {
 		if ( details.comments !== undefined && comment && comment.total >= details.comments ) {
 			shown.push( `${ AppEmojiUtil.get( 'comments' ) } **${ comment.total }**` );
 		}
-		if ( details.votes !== undefined && votes?.votes !== undefined && votes.votes >= details.votes ) shown.push( `${ AppEmojiUtil.get( 'votes' ) } **${ votes.votes }**` );
+		if ( details.votes !== undefined && customfield_10070 != null && customfield_10070 >= details.votes ) shown.push( `${ AppEmojiUtil.get( 'votes' ) } **${ customfield_10070 }**` );
 
 		return this.joinDetails( shown );
 	}
