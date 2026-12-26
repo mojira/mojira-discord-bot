@@ -1,116 +1,24 @@
-<!-- shields -->
-[![](https://img.shields.io/github/issues/mojira/mojira-discord-bot)](https://github.com/mojira/mojira-discord-bot/issues)
-[![](https://img.shields.io/github/stars/mojira/mojira-discord-bot)](https://github.com/mojira/mojira-discord-bot/stargazers)
-[![](https://img.shields.io/github/license/mojira/mojira-discord-bot)](https://github.com/mojira/mojira-discord-bot/blob/master/LICENSE.md)
+[![Issues](https://img.shields.io/github/issues/mojira/mojira-discord-bot)](https://github.com/mojira/mojira-discord-bot/issues)
+[![License](https://img.shields.io/github/license/mojira/mojira-discord-bot)](https://github.com/mojira/mojira-discord-bot/blob/master/LICENSE.md)
 
-# Mojira Discord Bot
+# <img src="assets/mojirabot-logo-round.png" alt="" width="40" align="absmiddle"> MojiraBot
+MojiraBot previews issues from the Minecraft bug tracker on the Mojira Discord server and runs its feeds, requests and ModMail. Feel free to open an [issue](https://github.com/mojira/mojira-discord-bot/issues) for bug reports and suggestions relating to the bot.
 
-<!-- PROJECT LOGO -->
-<br/>
-<p align="center">
-  <a href="https://bugs.mojang.com/">
-    <img src="assets/mojirabot-logo.png" alt="MojiraBot" width="80" height="80">
-  </a>
+<br>
 
-  <h3 align="center">MojiraBot</h3>
-
-  <p align="center">
-    A Discord bot for linking to Mojira tickets and various server moderation tasks.
-    <br/>
-    <a href="https://github.com/mojira/mojira-discord-bot/issues">Report Bug</a>
-    ·
-    <a href="https://github.com/mojira/mojira-discord-bot/issues">Request Feature</a>
-  </p>
-</p>
-
-## About the project
-MojiraBot was written by [violine1101](https://github.com/violine1101) for use with [Node.js](https://nodejs.org), first in a single JavaScript file and later in [TypeScript](https://github.com/Microsoft/TypeScript/). Its purpose is to link to Mojira tickets and provide information about them inside of Discord. It also provides some moderation tools.
-
-## Usage
-If you want to tinker around with the project on your local PC or run your own instance of the bot, you can simply go ahead!
-
-Here's a guide on how you can do that.
-
-### Prerequisites
-You need to have installed Git, Node.js, and npm.
-
-In order to use a Discord bot, you need to create one on the Discord developer portal.
-
-### Cloning the repository
-You can download this repository with the following command:
-
-```
-git clone https://github.com/mojira/mojira-discord-bot.git
-```
-
-### Installation
-In order to install the dependencies, simply use this command:
-
-```
-npm install
-```
-
-### Configuration
-There are multiple configuration files that are used to configure the bot. They are all located in the directory `config`.
-
-In order to run the bot, you need to set up a `local.yml` file for the bot's credentials. In order to do so, follow the steps outlined in the `local.template.yml` file.
-
-`default.yml` holds the settings of the main MojiraBot on the Mojira Discord server and documents all config options.
-
-Other instances of the bot override these settings in their own deployment configuration. Currently the following one is available:
-- `beta` – violine1101's beta testing bot
-
-You can create another configuration like that for your own bot.
-
-### Running
-#### Testing / development
-For testing or development purposes, it is recommended to run the bot using the following command:
-
-```
-NODE_ENV=<deployment> npm run bot
-```
-
-where `<deployment>` is the name of a deployment configuration (like `beta`), or empty for the main bot.
-
-#### Deployment
-To deploy the bot, you need to run the following command:
-
-```
-./scripts/start.sh <deployment>
-```
-
-where `<deployment>` is the name of a deployment configuration (`main` or `beta`).
-
-Note that the bot is started in a detached screen, which means you won't see any output and the bot is running in the background.
-
-You can stop the bot with `./scripts/stop.sh <deployment>` or restart it with `./scripts/restart.sh <deployment>`.
-
-### Minimal bot permissions
-For the bot to function properly, the minimal Discord permissions bitfield is `268790848`.
-
-## Built with
-
-This project depends on the following projects, thanks to every developer who makes their code open-source! :heart:
-
-- [discord.js](https://github.com/discordjs/discord.js/)
-- [ESLint](https://github.com/eslint/eslint)
-- [jira.js](https://github.com/MrRefactoring/jira.js)
-- [JS-YAML](https://github.com/nodeca/js-yaml)
-- [log4js](https://github.com/log4js-node/log4js-node)
-- [node-config](https://github.com/lorenwest/node-config)
-- [TypeScript](https://github.com/Microsoft/TypeScript/)
-- [TypeScript ESLint](https://github.com/typescript-eslint/typescript-eslint/)
-
-...and of course all the typings from [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped/)!
-
-## Contributing
-
-You're very welcome to contribute to this project! Please note that this project uses [TypeScript ESLint](https://github.com/typescript-eslint/typescript-eslint/) to ensure consistent code. You can execute `npm run lint` to check for lint warnings and errors, and `npm run lintfix` to fix them automatically where possible.
-
-## Found a bug in Minecraft?
-
-Please head over to [bugs.mojang.com](https://bugs.mojang.com), search whether your bug is already reported and if not, create an account and click the red "Create" button on the top of the page.
-
-## License
-
-Distributed under the GNU General Public License v3.0. See `LICENSE.md` for more information.
+<dl>
+<dt>Issue previews</dt>
+<dd>Mentioning issue IDs like <code>MC-4</code> in a message, or using <code>/issue</code>, shows a preview with the issue's status, creation date, reporter and votes. Several issues are listed compactly with a link to all of them. Prefixing an ID with <code>!</code> skips its preview, and 🗑️ deletes a preview again.<br><img width="700" alt="Compact and single issue previews" src="https://github.com/user-attachments/assets/8f8cc60f-1d93-4ee6-be7b-058780786b00" /></dd>
+<dt>Release posts</dt>
+<dd>New Java and Bedrock releases are posted with the changelog's banner, its first paragraph, slicedlime's video and links to the changelog and wiki, in a color picked from the banner.<br><img width="700" alt="Java and Bedrock release posts" src="https://github.com/user-attachments/assets/90aceec8-92de-4f7f-88d5-bebfde0aebe7" /></dd>
+<dt>Search</dt>
+<dd><code>/search</code> finds issues by summary and description, newest first, with a link to all results on the bug tracker.<br><img width="420" alt="Search results" src="https://github.com/user-attachments/assets/8d0ef09b-f384-4fef-9e31-4d76f524d89f" /></dd>
+<dt>Filter feeds</dt>
+<dd>Filter feeds post issues matching a Jira filter, like newly triaged or fixed issues. Issues found shortly after a post are edited into it, and posts in announcement channels are published once they're complete.<br><img width="560" alt="Triage and fix feed posts" src="https://github.com/user-attachments/assets/148fa742-e593-4aec-a465-46a631be6069" /></dd>
+<dt>ModMail</dt>
+<dd>Users can message the bot directly to reach the moderators. Each conversation gets its own thread, replies go back to the user, and users writing after a conversation was closed can follow up on it or start a new one. Supporting attachments, edits, custom emojis and more.</dd>
+<dt>Version feeds</dt>
+<dd>Version feeds post when versions are created, released, renamed, archived or unarchived, with their fixed and affected issue counts. Re-archiving a version after adding fixes becomes a single post saying how many issues were fixed.<br><img width="400" alt="Version feed post of a re-archived version" src="https://github.com/user-attachments/assets/8b2f5ea7-f326-4125-b28a-675ce7665fff" /></dd>
+<dt>Requests</dt>
+<dd>Users can post requests about issues in request channels, which the bot passes on to volunteers. Once a request is handled, its result shows right on the user's message. Invalid requests are rejected with a notice to the user.</dd>
+</dl>
