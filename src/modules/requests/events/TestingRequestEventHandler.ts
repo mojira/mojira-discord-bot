@@ -34,7 +34,7 @@ export default class TestingRequestEventHandler implements EventHandler<'message
 				}
 
 				try {
-					const warning = await request.channel.send( `${ request.author }, your request doesn't contain exactly one ticket reference.` );
+					const warning = await request.channel.send( `${ request.author }, your request doesn't contain exactly one issue reference.` );
 					await DiscordUtil.deleteWithDelay( warning, BotConfig.request.warningLifetime );
 				} catch ( error ) {
 					this.logger.error( error );
@@ -54,7 +54,7 @@ export default class TestingRequestEventHandler implements EventHandler<'message
 					}
 
 					try {
-						const warning = await request.channel.send( `${ request.author }, your request contains a ticket that is less than 24 hours old. Please wait until it is at least one day old before making a request.` );
+						const warning = await request.channel.send( `${ request.author }, your request contains an issue that is less than 24 hours old. Please wait until it is at least one day old before making a request.` );
 						await DiscordUtil.deleteWithDelay( warning, BotConfig.request.warningLifetime );
 					} catch ( error ) {
 						this.logger.error( error );

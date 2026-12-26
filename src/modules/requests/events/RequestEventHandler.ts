@@ -57,7 +57,7 @@ export default class RequestEventHandler implements EventHandler<'messageCreate'
 			}
 
 			try {
-				const warning = await origin.channel.send( `${ origin.author }, your request (<${ origin.url }>) doesn't contain any valid ticket reference. If you'd like to add it you can edit your message.` );
+				const warning = await origin.channel.send( `${ origin.author }, your request (<${ origin.url }>) doesn't contain any valid issue reference. If you'd like to add it you can edit your message.` );
 				await DiscordUtil.deleteWithDelay( warning, BotConfig.request.warningLifetime );
 			} catch ( error ) {
 				this.logger.error( error );
@@ -75,7 +75,7 @@ export default class RequestEventHandler implements EventHandler<'messageCreate'
 				}
 
 				try {
-					const warning = await origin.channel.send( `${ origin.author }, your request (<${ origin.url }>) contains a ticket that is less than 24 hours old. Please wait until it is at least one day old before making a request.` );
+					const warning = await origin.channel.send( `${ origin.author }, your request (<${ origin.url }>) contains an issue that is less than 24 hours old. Please wait until it is at least one day old before making a request.` );
 					await DiscordUtil.deleteWithDelay( warning, BotConfig.request.warningLifetime );
 				} catch ( error ) {
 					this.logger.error( error );
