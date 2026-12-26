@@ -172,14 +172,14 @@ export default class BotConfig {
 
 		this.homeChannel = config.get( 'homeChannel' );
 
-		this.modmailEnabled = getOrDefault( 'modmailEnabled', false );
-		this.modmailChannel = getOrDefault( 'modmailChannel', '' );
+		this.modmailChannel = getOrDefault( 'modmail.channel', '' );
+		this.modmailEnabled = this.modmailChannel !== '';
 
-		this.ticketUrlsCauseEmbed = getOrDefault( 'ticketUrlsCauseEmbed', false );
-		this.quotedTicketsCauseEmbed = getOrDefault( 'quotedTicketsCauseEmbed', false );
+		this.ticketUrlsCauseEmbed = getOrDefault( 'mentions.urls', false );
+		this.quotedTicketsCauseEmbed = getOrDefault( 'mentions.quotes', false );
 
-		this.forbiddenTicketPrefix = getOrDefault( 'forbiddenTicketPrefix', '' );
-		this.requiredTicketPrefix = getOrDefault( 'requiredTicketPrefix', '' );
+		this.forbiddenTicketPrefix = getOrDefault( 'mentions.forbiddenPrefix', '' );
+		this.requiredTicketPrefix = getOrDefault( 'mentions.requiredPrefix', '' );
 
 		this.embedDeletionEmoji = getOrDefault( 'previews.deletionEmoji', '' );
 

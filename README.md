@@ -55,13 +55,12 @@ There are multiple configuration files that are used to configure the bot. They 
 
 In order to run the bot, you need to set up a `local.yml` file for the bot's credentials. In order to do so, follow the steps outlined in the `local.template.yml` file.
 
-There are multiple deployment configurations for different instances of the bot. Currently the following configurations are available:
-- `main` – Main MojiraBot on the Mojira Discord server
+`default.yml` holds the settings of the main MojiraBot on the Mojira Discord server and documents all config options.
+
+Other instances of the bot override these settings in their own deployment configuration. Currently the following one is available:
 - `beta` – violine1101's beta testing bot
 
 You can create another configuration like that for your own bot.
-
-An overview / documentation of all config options can be found in `template.yml`.
 
 ### Running
 #### Testing / development
@@ -71,7 +70,7 @@ For testing or development purposes, it is recommended to run the bot using the 
 NODE_ENV=<deployment> npm run bot
 ```
 
-where `<deployment>` is the name of a deployment configuration (`main` or `beta`).
+where `<deployment>` is the name of a deployment configuration (like `beta`), or empty for the main bot.
 
 #### Deployment
 To deploy the bot, you need to run the following command:

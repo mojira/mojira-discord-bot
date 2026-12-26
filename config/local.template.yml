@@ -4,7 +4,7 @@
 #
 # You can add more configs if you want to.
 #
-# You can also use `local-beta.yml` for the beta bot configuration, or `local-main.yml` for the main configuration.
+# You can also use `local-beta.yml` for the beta bot configuration.
 #
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 # Never commit any of the local files.
@@ -13,3 +13,7 @@
 token: <your bot token>
 jiraUser: <your jira email>
 jiraPat: <your personal access token>
+
+# Optional; YouTube Data API v3 key for finding slicedlime videos in the release feed
+# releaseFeed:
+#   youtubeKey: <your YouTube API key>

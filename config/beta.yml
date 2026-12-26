@@ -1,4 +1,4 @@
-# Settings for violine1101's beta bot
+# Settings for violine1101's beta bot, overriding the official bot's settings in default.yml
 
 debug: true
 
@@ -7,8 +7,8 @@ owners:
 
 homeChannel: '649027251010142228'
 
-modmailEnabled: true
-modmailChannel: '975742528546545704'
+modmail:
+  channel: '975742528546545704'
 
 request:
   channels:
@@ -17,6 +17,7 @@ request:
     - '911003147588223016'
   requestLimits:
     - 5
+  testingRequestChannels: []
   logChannel: '681145896247099618'
 
 roleGroups:
@@ -148,3 +149,5 @@ versionFeeds:
       - released
       - unreleased
       - renamed
+
+releaseFeed: null
