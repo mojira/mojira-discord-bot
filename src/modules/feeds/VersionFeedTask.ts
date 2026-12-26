@@ -1,4 +1,4 @@
-import { ContainerBuilder, MessageFlags, SendableChannels } from 'discord.js';
+import { ContainerBuilder, Message, MessageFlags, SendableChannels } from 'discord.js';
 import log4js from 'log4js';
 import { VersionConfig, VersionFeedConfig } from '../../core/BotConfig.js';
 import { NewsUtil } from '../../util/NewsUtil.js';
@@ -61,6 +61,8 @@ export default class VersionFeedTask extends Task {
 	private publish: boolean;
 
 	private cachedVersions: JiraVersionMap = {};
+	private lastPost?: { message: Message, versionId: string, type: VersionChangeType | 'rearchived' };
+	private unarchivedFixes: { [id: string]: number | undefined } = {};
 
 	constructor( feedConfig: VersionFeedConfig, channel: SendableChannels ) {
 		super();
@@ -99,11 +101,10 @@ export default class VersionFeedTask extends Task {
 
 		for ( const change of changes ) {
 			try {
-				const preview = new ContainerBuilder();
-				if ( change.type === 'released' ) preview.setAccentColor( 0x67AF62 );
-				if ( change.details ) preview.addTextDisplayComponents( text => text.setContent( `-# ${ change.details }` ) );
-				preview.addTextDisplayComponents( text => text.setContent( change.message ) );
-				const versionFeedMessage = await this.channel.send( { flags: MessageFlags.IsComponentsV2, components: [preview] } );
+				if ( await this.mergeRearchive( change ) ) continue;
+
+				const versionFeedMessage = await this.channel.send( { flags: MessageFlags.IsComponentsV2, components: [VersionFeedTask.getPreview( change )] } );
+				this.lastPost = { message: versionFeedMessage, versionId: change.versionId, type: change.type };
 
 				if ( this.publish ) {
 					await NewsUtil.publishMessage( versionFeedMessage );
@@ -116,6 +117,35 @@ export default class VersionFeedTask extends Task {
 				VersionFeedTask.logger.error( `[${ this.id }] Could not send Discord message`, error );
 			}
 		}
+	}
+
+	/** Edits re-archive or following unarchive into version's unarchive post while it's feed's last post */
+	private async mergeRearchive( change: JiraVersionChange ): Promise<boolean> {
+		const { lastPost } = this;
+		if ( lastPost?.versionId !== change.versionId ) return false;
+
+		const rearchive = lastPost.type === 'unarchived' && change.type === 'archived';
+		if ( !rearchive && !( lastPost.type === 'rearchived' && change.type === 'unarchived' ) ) return false;
+
+		try {
+			await lastPost.message.edit( { components: [VersionFeedTask.getPreview( change )] } );
+			this.lastPost = { ...lastPost, type: rearchive ? 'rearchived' : 'unarchived' };
+			return true;
+		} catch ( error ) {
+			// Failed edit drops last post and sends change as new post
+			VersionFeedTask.logger.error( `[${ this.id }] Could not edit Discord message`, error );
+			this.lastPost = undefined;
+			return false;
+		}
+	}
+
+	/** Preview of version change with its details line */
+	private static getPreview( change: JiraVersionChange ): ContainerBuilder {
+		const preview = new ContainerBuilder();
+		if ( change.type === 'released' ) preview.setAccentColor( 0x67AF62 );
+		if ( change.details ) preview.addTextDisplayComponents( text => text.setContent( `-# ${ change.details }` ) );
+		preview.addTextDisplayComponents( text => text.setContent( change.message ) );
+		return preview;
 	}
 
 	private async getAllVersionChanges(): Promise<JiraVersionChange[]> {
@@ -216,17 +246,26 @@ export default class VersionFeedTask extends Task {
 			}
 		}
 
-		const details = changes.length ? await this.getVersionDetails( current ) : undefined;
+		const { details, fixed } = changes.length ? await this.getVersionDetails( current ) : {};
 		for ( const change of changes ) {
 			change.details = details;
+
+			// Fixed count at unarchive kept while re-archives merge into its post
+			if ( change.type === 'unarchived' && !( this.lastPost?.versionId === current.id && this.lastPost.type === 'rearchived' ) ) this.unarchivedFixes[current.id] = fixed;
+			if ( change.type === 'archived' && current.id in this.unarchivedFixes ) {
+				const unarchivedFixed = this.unarchivedFixes[current.id];
+				const added = fixed !== undefined && unarchivedFixed !== undefined ? fixed - unarchivedFixed : 0;
+				change.message = `Version **${ current.name }** has been re-archived${ added > 0 ? ` to fix ${ added === 1 ? 'an issue' : `${ added } issues` }` : '' }.`;
+			}
 		}
 
 		return changes;
 	}
 
-	/** Line of version's project and fixed and affected issue counts linking their searches */
-	private async getVersionDetails( version: JiraVersion ): Promise<string> {
+	/** Line of version's project and fixed and affected issue counts linking their searches, with fixed count */
+	private async getVersionDetails( version: JiraVersion ): Promise<{ details: string, fixed?: number }> {
 		const shown: string[] = [];
+		let fixed: number | undefined;
 
 		const projectKey = this.projects.find( project => project.id == version.projectId )?.name;
 		if ( projectKey ) shown.push( `${ AppEmojiUtil.get( 'project' ) } **${ projectKey }**` );
@@ -235,6 +274,7 @@ export default class VersionFeedTask extends Task {
 			// Excludes private issues from counts, matching public searches
 			const publicCount = async ( jql: string ): Promise<number> => ( await MojiraBot.jira.issueSearch.countIssues( { jql: `${ jql } AND level IS EMPTY` } ) ).count ?? 0;
 			const [ issuesFixedCount, issuesAffectedCount ] = await Promise.all( [ publicCount( `fixVersion = ${ version.id }` ), publicCount( `affectedVersion = ${ version.id }` ) ] );
+			fixed = issuesFixedCount;
 			// Compact counts when both fixed and affected values exist
 			const issues = ( count: number ): string => issuesFixedCount && issuesAffectedCount ? `${ count }` : `${ count } issue${ count === 1 ? '' : 's' }`;
 			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixes ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })` );
@@ -243,7 +283,7 @@ export default class VersionFeedTask extends Task {
 			VersionFeedTask.logger.error( `[${ this.id }] Error counting version's issues: ${ LoggerUtil.shortenJiraError( error ) }` );
 		}
 
-		return IssueUtil.joinDetails( shown );
+		return { details: IssueUtil.joinDetails( shown ), fixed };
 	}
 
 	public asString(): string {
