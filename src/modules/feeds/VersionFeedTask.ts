@@ -277,8 +277,8 @@ export default class VersionFeedTask extends Task {
 			fixed = issuesFixedCount;
 			// Compact counts when both fixed and affected values exist
 			const issues = ( count: number ): string => issuesFixedCount && issuesAffectedCount ? `${ count }` : `${ count } issue${ count === 1 ? '' : 's' }`;
-			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixes ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }` ) })` );
-			if ( issuesAffectedCount ) shown.push( `${ AppEmojiUtil.get( 'unresolved' ) } [Affects ${ issues( issuesAffectedCount ) }](${ IssueUtil.searchUrl( `versions=${ version.id }` ) })` );
+			if ( issuesFixedCount ) shown.push( `${ AppEmojiUtil.get( 'fixes' ) } [Fixes ${ issues( issuesFixedCount ) }](${ IssueUtil.searchUrl( `fixVersion=${ version.id }`, projectKey ) })` );
+			if ( issuesAffectedCount ) shown.push( `${ AppEmojiUtil.get( 'unresolved' ) } [Affects ${ issues( issuesAffectedCount ) }](${ IssueUtil.searchUrl( `versions=${ version.id }`, projectKey ) })` );
 		} catch ( error ) {
 			VersionFeedTask.logger.error( `[${ this.id }] Error counting version's issues: ${ LoggerUtil.shortenJiraError( error ) }` );
 		}

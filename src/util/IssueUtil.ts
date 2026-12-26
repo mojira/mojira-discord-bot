@@ -89,7 +89,7 @@ export class IssueUtil {
 
 	/** Compact preview listing first issues in given order with details and summary, linking search for all if more, naming shown invoker below if given */
 	public static async getCompactPreview( ids: string[], invoker?: Snowflake, shown = this.listedIssues, details = this.compactDetails, shownInvoker?: User ): Promise<ContainerBuilder> {
-		const searchUrl = ( keys: string[] ): string => this.searchUrl( `key in(${ keys.join( ',' ) })` );
+		const searchUrl = ( keys: string[] ): string => this.searchUrl( `key in(${ keys.join( ',' ) })`, this.mainProject( ids ) );
 		const fitting = ids.filter( ( _id, index ) => searchUrl( ids.slice( 0, index + 1 ) ).length <= 512 );
 		const names = fitting.map( id => `**${ id }**` );
 		const listed = names.length > 1 ? `${ names.slice( 0, -1 ).join( ', ' ) } and ${ names.at( -1 ) }` : names[0];
@@ -140,7 +140,7 @@ export class IssueUtil {
 		const total = Math.max( count, issues.length );
 		const preview = this.addHeader( this.addIssues( new ContainerBuilder(), issues, this.compactDetails ), `Results for "${ escapeMarkdown( query ) }"`, 'search' );
 
-		const url = this.searchUrl( jql );
+		const url = this.searchUrl( jql, this.mainProject( issues.map( issue => issue.key ) ) );
 		if ( total > issues.length && url.length <= 512 ) this.addLink( this.addSeparator( preview, true ), `View all ${ total } issues`, url );
 		return this.encodeInvoker( preview, invoker );
 	}
@@ -153,11 +153,17 @@ export class IssueUtil {
 		return this.addHeader( await this.getCompactPreview( ids, undefined, undefined, feed.details ), title, feed.titleEmoji );
 	}
 
-	/** Builds Jira search link by passing JQL through label parameter */
-	public static searchUrl( jql: string ): string {
+	/** Builds Jira search link by passing JQL through label parameter, within given project, the only one tracker searches */
+	public static searchUrl( jql: string, project = 'MC' ): string {
 		// Quotes stay encoded, as raw ones are dropped from link button URLs
 		const value = encodeURIComponent( `"|${ jql }|key="` ).replace( /%2C|%3D|%7C/g, decodeURIComponent ).replace( /%20/g, '+' );
-		return `https://bugs.mojang.com/browse/MC?label=${ value }`;
+		return `https://bugs.mojang.com/browse/${ project }?label=${ value }&type=all`;
+	}
+
+	/** Project with most of given issue keys, first one on tie */
+	private static mainProject( keys: string[] ): string {
+		const projects = keys.map( key => key.split( '-' )[0] );
+		return projects.reduce( ( main, project ) => projects.filter( p => p === project ).length > projects.filter( p => p === main ).length ? project : main );
 	}
 
 	/** Container with heading of text, after emoji if given, above divider inserted before its components */
